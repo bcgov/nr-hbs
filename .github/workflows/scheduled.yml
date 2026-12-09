@@ -14,7 +14,8 @@ permissions: {}
 jobs:
   stale-branches:
     name: Close Stale Branches & PRs
-    runs-on: ubuntu-slim
+    runs-on:
+      group: bcgov-azure-lz-live-github-managed-runners # GitHub Managed Runners injected into an Azure VNet
     timeout-minutes: 10
     steps:
       - uses: actions/stale@v11
@@ -39,7 +40,8 @@ jobs:
     env:
       # https://tecadmin.net/getting-yesterdays-date-in-bash/
       CUTOFF: "1 week ago"
-    runs-on: ubuntu-slim
+    runs-on:
+      group: bcgov-azure-lz-live-github-managed-runners # GitHub Managed Runners injected into an Azure VNet
     timeout-minutes: 10
     steps:
       - name: Clean up PR Deployments
@@ -95,7 +97,8 @@ jobs:
     name: ZAP Scans
     permissions:
       issues: write
-    runs-on: ubuntu-24.04
+    runs-on:
+      group: bcgov-azure-lz-live-github-managed-runners # GitHub Managed Runners injected into an Azure VNet
     steps:
       - name: ZAP Scan
         uses: zaproxy/action-full-scan@3c58388149901b9a03b7718852c5ba889646c27c # v0.13.0

@@ -22,7 +22,8 @@ jobs:
   cert-keeper:
     name: Cert Keeper (dry_run=${{ inputs.dry_run }})
     environment: prod
-    runs-on: ubuntu-26.04
+    runs-on:
+      group: bcgov-azure-lz-live-github-managed-runners # GitHub Managed Runners injected into an Azure VNet
     permissions:
       contents: read
     timeout-minutes: 10

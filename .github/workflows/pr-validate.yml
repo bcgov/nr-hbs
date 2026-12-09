@@ -14,7 +14,8 @@ jobs:
   validate:
     name: Validate Results
     if: (! github.event.pull_request.draft)
-    runs-on: ubuntu-24.04
+    runs-on:
+      group: bcgov-azure-lz-live-github-managed-runners # GitHub Managed Runners injected into an Azure VNet
     permissions:
       contents: read
       pull-requests: read

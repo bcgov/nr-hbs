@@ -28,7 +28,8 @@ jobs:
   # having 50 slots and our typical concurrent-PR count being a handful.
   vars:
     name: Variables
-    runs-on: ubuntu-24.04
+    runs-on:
+      group: bcgov-azure-lz-live-github-managed-runners # GitHub Managed Runners injected into an Azure VNet
     outputs:
       slot: ${{ steps.calc.outputs.slot }}
     steps:
@@ -47,7 +48,8 @@ jobs:
       attestations: write
       id-token: write
       packages: write
-    runs-on: ubuntu-24.04
+    runs-on:
+      group: bcgov-azure-lz-live-github-managed-runners # GitHub Managed Runners injected into an Azure VNet
     strategy:
       matrix:
         package: [backend, frontend]
@@ -113,7 +115,8 @@ jobs:
     name: PR Results
     needs: [builds, deploys, tests]
     if: always()
-    runs-on: ubuntu-slim
+    runs-on:
+      group: bcgov-azure-lz-live-github-managed-runners # GitHub Managed Runners injected into an Azure VNet
     steps:
       - if: contains(needs.*.result, 'failure')||contains(needs.*.result, 'cancelled')
         run: echo "At least one job has failed." && exit 1
