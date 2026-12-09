@@ -81,8 +81,9 @@ Package `backend/.../api/signature` (command `profiles.scalers.requestKey`, capa
 
 The scaler profile view (`scaler-profile`, P361/P362) links to the request page
 ("Edit Authentication Key", `?licenceNumber=` pre-filled, as P361's link to P362)
-and to "Download HBS Public Key" (P002 offered it beside the Scaler Profile link)
-through `extraLinks`.
+through `extraLinks`. P002's "Download HBS Public Key" (beside the Scaler Profile
+link, and its own Scale Returns menu item) was removed from the SPA; the backend
+endpoint `GET /api/v1/hbs/signature/public-key` remains.
 
 The key history keeps showing `*********` (the legacy masked view `AB*****YZ` needed a decrypt per row; not carried over).
 

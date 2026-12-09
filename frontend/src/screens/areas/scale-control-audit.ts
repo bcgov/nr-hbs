@@ -56,7 +56,7 @@ export const screens: ScreenDef[] = [
         label: 'Changes To',
         type: 'radio',
         options: [
-          { value: '', label: 'Any Field' },
+          { value: '', label: 'All Fields' },
           { value: 'Timber_Mark', label: 'Timber Mark' },
           { value: 'Scale_Date', label: 'Scale Date' },
           { value: 'Scale_Site', label: 'Scale Site' },

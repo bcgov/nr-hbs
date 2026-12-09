@@ -1,4 +1,5 @@
 import {
+  Button,
   Checkbox,
   DatePicker,
   DatePickerInput,
@@ -9,7 +10,7 @@ import {
   TextArea,
   TextInput,
 } from '@carbon/react';
-import { useEffect, useState, type FC } from 'react';
+import { useEffect, useState, type FC, type KeyboardEvent } from 'react';
 
 import ClientComboBox from '@/components/ClientComboBox';
 import type { CodeOption } from '@/services/common';
@@ -26,6 +27,11 @@ const toIsoDate = (d: Date | undefined): string => {
   return `${d.getFullYear()}-${mm}-${dd}`;
 };
 
+/** Tab (not Shift+Tab) on a date input: skip Carbon's jump into the calendar. */
+const tabOutOfDate = (e: KeyboardEvent<HTMLDivElement>) => {
+  if (e.key === 'Tab' && !e.shiftKey && e.target instanceof HTMLInputElement) e.stopPropagation();
+};
+
 interface FieldInputProps {
   field: FieldDef;
   value: string;
@@ -33,13 +39,8 @@ interface FieldInputProps {
   idPrefix: string;
   readOnly?: boolean;
   invalidText?: string;
-  /** A select's empty choice: "Any" in search criteria, "Choose…" on a form. */
+  /** A select's empty choice: "All" in search criteria, "Choose…" on a form. */
   emptyOption?: string;
-  /**
-   * A client field's location partner: picking a client location in the
-   * lookup also fills it, as the legacy popup filled both fields.
-   */
-  onLocationPick?: (locationCode: string) => void;
 }
 
 /**
@@ -54,8 +55,7 @@ export const FieldInput: FC<FieldInputProps> = ({
   idPrefix,
   readOnly,
   invalidText,
-  emptyOption = 'Any',
-  onLocationPick,
+  emptyOption = 'All',
 }) => {
   const id = `${idPrefix}-${field.name}`;
   const label = <RequiredLabel text={field.label} required={!!field.required} suffix={field.labelSuffix} />;
@@ -86,25 +86,30 @@ export const FieldInput: FC<FieldInputProps> = ({
   switch (field.type ?? (field.codeList ? 'select' : 'text')) {
     case 'date':
       return (
-        // Carbon's DatePicker copies its own `invalid` onto the input it wraps,
-        // so the flag must be set here too or the error never shows.
-        <DatePicker
-          datePickerType="single"
-          dateFormat="Y-m-d"
-          value={value ? [value] : []}
-          invalid={!!invalidText}
-          onChange={(dates: Date[]) => onChange(toIsoDate(dates[0]))}
-        >
-          <DatePickerInput
-            id={id}
-            labelText={label}
-            placeholder="YYYY-MM-DD"
-            pattern="\d{4}-\d{2}-\d{2}"
+        // Carbon sends Tab from the input into the open calendar, so a typed date took two
+        // Tabs to leave the field. Stopping Tab before Carbon's own handler lets the browser
+        // move on; flatpickr then takes the typed date as the input loses focus.
+        <div className="hbs-date" onKeyDownCapture={tabOutOfDate}>
+          {/* Carbon's DatePicker copies its own `invalid` onto the input it wraps,
+            so the flag must be set here too or the error never shows. */}
+          <DatePicker
+            datePickerType="single"
+            dateFormat="Y-m-d"
+            value={value ? [value] : []}
             invalid={!!invalidText}
-            invalidText={invalidText}
-            disabled={readOnly}
-          />
-        </DatePicker>
+            onChange={(dates: Date[]) => onChange(toIsoDate(dates[0]))}
+          >
+            <DatePickerInput
+              id={id}
+              labelText={label}
+              placeholder="YYYY-MM-DD"
+              pattern="\d{4}-\d{2}-\d{2}"
+              invalid={!!invalidText}
+              invalidText={invalidText}
+              disabled={readOnly}
+            />
+          </DatePicker>
+        </div>
       );
     case 'select':
     case 'yesno': {
@@ -159,6 +164,50 @@ export const FieldInput: FC<FieldInputProps> = ({
           onChange={(_, { checked }) => onChange(checked ? 'Y' : 'N')}
         />
       );
+    case 'checkboxes': {
+      // Legacy indexed check boxes (P046 Version Status, P431/P441 Billing Type): any number
+      // ticked, sent as one comma-joined value (backend Type.LIST, report CSV prompts).
+      const options = field.options ?? [];
+      const ticked = new Set(value ? value.split(',') : []);
+      const set = (next: Set<string>) =>
+        onChange(options.filter((o) => next.has(o.value)).map((o) => o.value).join(','));
+      return (
+        <fieldset className="cds--fieldset hbs-checkboxes" disabled={readOnly}>
+          <legend className="cds--label">{label}</legend>
+          <div className="hbs-checkboxes__items">
+            {options.map((o) => (
+              <Checkbox
+                key={o.value}
+                id={`${id}-${o.value}`}
+                labelText={o.label}
+                checked={ticked.has(o.value)}
+                onChange={(_, { checked }) => {
+                  const next = new Set(ticked);
+                  if (checked) next.add(o.value);
+                  else next.delete(o.value);
+                  set(next);
+                }}
+              />
+            ))}
+          </div>
+          {options.length > 4 && (
+            <div className="hbs-checkboxes__all">
+              <Button kind="ghost" size="sm" onClick={() => set(new Set(options.map((o) => o.value)))}>
+                Check All
+              </Button>
+              <Button kind="ghost" size="sm" onClick={() => set(new Set())}>
+                Clear All
+              </Button>
+            </div>
+          )}
+          {invalidText ? (
+            <div className="cds--form-requirement hbs-checkboxes__error">{invalidText}</div>
+          ) : field.helperText ? (
+            <div className="cds--form__helper-text">{field.helperText}</div>
+          ) : null}
+        </fieldset>
+      );
+    }
     case 'textarea':
       return (
         <TextArea
@@ -170,17 +219,16 @@ export const FieldInput: FC<FieldInputProps> = ({
         />
       );
     case 'client':
-      // Type-ahead over the Forest Client API (nr-fta's client field); a
-      // picked client with a single location also fills the partner Loc field.
+      // The standard client lookup (nr-fta's), client only. A client field
+      // with a Location partner is rendered as a pair by FieldGrid.
       return (
         <ClientComboBox
           id={id}
           titleText={label}
-          value={value}
-          onChange={onChange}
-          onLocationPick={onLocationPick}
+          clientNumber={value}
+          onChange={(next) => onChange(next.clientNumber)}
+          location="none"
           helperText={field.helperText}
-          placeholder={field.placeholder}
           invalid={!!invalidText}
           invalidText={invalidText}
           disabled={readOnly}

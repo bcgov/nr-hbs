@@ -36,7 +36,9 @@ export type FieldType =
   | 'radio'
   | 'textarea'
   | 'client'
-  | 'checkbox';
+  | 'checkbox'
+  /** A group of check boxes over `options`; the value is the ticked values, comma-joined. */
+  | 'checkboxes';
 
 export interface Option {
   value: string;
@@ -71,6 +73,8 @@ export interface FieldDef {
   upper?: boolean;
   /** Initial value. */
   defaultValue?: string;
+  /** A search select's empty choice when not "All" (legacy "All Land"). */
+  emptyLabel?: string;
   /**
    * Role-based initial value (legacy per-role default criteria, e.g. P032Action
    * setDefaultSearchCriteria): the first entry whose `roles` the user holds,
@@ -101,7 +105,11 @@ export interface FieldDef {
  * the user's bearer token and saves the file.
  */
 export type ColumnFormat =
-  | 'text' | 'date' | 'datetime' | 'number' | 'money' | 'volume' | 'yesno' | 'status' | 'download';
+  | 'text' | 'date' | 'datetime' | 'number' | 'money' | 'volume' | 'yesno' | 'status' | 'download'
+  /** A ratio to five decimals (legacy 0.00000). */
+  | 'ratio'
+  /** A stored percentage to two decimals, with a % sign (legacy ##0.00%). */
+  | 'percent';
 
 export interface ColumnDef {
   /** camelCase key in the row JSON (column alias in the backend SQL). */
@@ -275,6 +283,12 @@ export interface SearchScreenDef extends BaseScreen {
   pdfExport?: string;
   /** Header actions, e.g. "Add Scale Site Profile". */
   createLink?: LinkDef & { capability: Capability };
+  /** Totals rows under the results, each from its own query keyed by the searched criteria. */
+  totals?: TotalsDef[];
+  /** Charts of the results (or of their own queries keyed by the searched criteria). */
+  charts?: ChartDef[];
+  /** Further header buttons to other screens or bespoke pages, each gated by its capability. */
+  headerLinks?: (LinkDef & { capability: Capability })[];
   /** Run the search immediately on open (lists with no mandatory criteria). */
   autoSearch?: boolean;
   /** Row actions (commands). */
@@ -283,19 +297,77 @@ export interface SearchScreenDef extends BaseScreen {
   bulkActions?: BulkActionDef[];
 }
 
+/**
+ * A totals row under a table (the legacy "Population Totals" / "Stratum Totals"
+ * rows): one row from its own query, whose aliases are the table's column keys,
+ * so each total sits under its column. Legacy printed the parent record's own
+ * figures (ratio, precision …), not sums of the visible rows, so the query
+ * decides every value.
+ */
+export interface TotalsDef {
+  /** Shown in `labelColumn` (default: the first column). */
+  label: string;
+  query: string;
+  /** Query param → key in the source (the table's record, or a search's criteria). */
+  params: Record<string, string>;
+  labelColumn?: string;
+  /**
+   * Words before a value whose column means something else in the rows (legacy
+   * totals that printed, say, the weight under the rows' Fraction column).
+   */
+  captions?: Record<string, string>;
+  /** Formats for such values, overriding their column's. */
+  formats?: Record<string, ColumnFormat>;
+}
+
+/** A chart above or beside a table (legacy Cewolf charts). Carbon Charts draws it. */
+export interface ChartDef {
+  title: string;
+  kind: 'bar' | 'scatter' | 'scatterLine';
+  /** Rows from their own list query; otherwise the table's own rows. */
+  query?: string;
+  /** Query param → key in the source (the table's record, or a search's criteria). */
+  params?: Record<string, string>;
+  /** X axis: `labels` (categories), `linear` (numbers) or `time` (dates). */
+  x: { key: string; label: string; scale?: 'labels' | 'linear' | 'time' };
+  y: { label: string; format?: 'percent' };
+  /** The plotted values; in a `scatterLine` chart the `line` series is drawn as a line. */
+  series: { key: string; label: string; line?: boolean }[];
+  /** Plot each value as its share of the series total (legacy "Volume %"). */
+  percentOfTotal?: boolean;
+  /** Only when a source value is one of these (e.g. the species and grade lists, not segregations). */
+  when?: { key: string; values: string[] };
+}
+
+export interface DetailField {
+  key: string;
+  label: string;
+  format?: ColumnFormat;
+}
+
+/** A child table from a list query keyed by the record. */
+export interface DetailTable {
+  query: string;
+  /** Query param → record key. */
+  params: Record<string, string>;
+  columns: ColumnDef[];
+  rowLink?: LinkDef;
+  /** Commands on the ticked rows (a check-box column appears); `params` read the screen's record. */
+  bulkActions?: BulkActionDef[];
+  /** Totals rows under the table (legacy pages had one or two). */
+  totals?: TotalsDef[];
+  charts?: ChartDef[];
+}
+
 export interface DetailSection {
   title: string;
-  fields?: { key: string; label: string; format?: ColumnFormat }[];
-  /** Child table from a list query keyed by the record. */
-  table?: {
-    query: string;
-    /** Query param → record key. */
-    params: Record<string, string>;
-    columns: ColumnDef[];
-    rowLink?: LinkDef;
-    /** Commands on the ticked rows (a check-box column appears); `params` read the screen's record. */
-    bulkActions?: BulkActionDef[];
-  };
+  fields?: DetailField[];
+  /** Child table from a list query keyed by the record: a tab of its own. */
+  table?: DetailTable;
+  /** Several titled child tables in one tab (e.g. a single History tab). */
+  tables?: (DetailTable & { title: string })[];
+  /** A "Print" button on a `tables` tab: every row of every table, under the record's identifiers. */
+  print?: boolean;
 }
 
 export interface DetailScreenDef extends BaseScreen {
@@ -304,8 +376,12 @@ export interface DetailScreenDef extends BaseScreen {
   query: string;
   /** URL params required to load the record. */
   keys: string[];
-  /** Pin the record's key fields and status above the tabs (default true). */
-  tombstone?: boolean;
+  /**
+   * Pin the record's key fields and status above the tabs (default true);
+   * `false` drops the tombstone. A field list pins those fields instead (empty
+   * values are left out), for records whose context belongs at the top.
+   */
+  tombstone?: boolean | DetailField[];
   sections: DetailSection[];
   actions?: ActionDef[];
   editLink?: LinkDef & { capability: Capability };

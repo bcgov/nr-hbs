@@ -1,4 +1,4 @@
-import type { ActionDef, ColumnDef, FieldDef, ScreenDef } from '../types';
+import type { ActionDef, ChartDef, ColumnDef, FieldDef, ScreenDef, TotalsDef } from '../types';
 import { SAMPLING_YEAR_OPTIONS } from '@/screens/years';
 
 /**
@@ -155,11 +155,42 @@ const statColumns: ColumnDef[] = [
   { key: 'scaleGradeCode', header: 'Grade' },
   { key: 'sampleLoads', header: 'Sample Loads', format: 'number' },
   { key: 'sampleVolume', header: 'Sample Volume', format: 'volume' },
-  { key: 'volumeFraction', header: 'Fraction (%)', format: 'number' },
-  { key: 'ratio', header: 'Ratio', format: 'number' },
+  { key: 'volumeFraction', header: 'Fraction', format: 'percent' },
+  { key: 'ratio', header: 'Ratio', format: 'ratio' },
   { key: 'billedVolume', header: 'Billed Volume', format: 'volume' },
-  { key: 'precision', header: 'Precision', format: 'number' },
+  { key: 'precision', header: 'Precision', format: 'percent' },
 ];
+
+/**
+ * The legacy smp/include/graph.jsp profile charts (P861, P866): each species' or grade's
+ * stored volume fraction, for the species and grade lists (not segregations). The data is the
+ * list query itself, so every row is plotted, not just the page shown.
+ */
+const profileCharts = (query: string, params: Record<string, string>): ChartDef[] => [
+  {
+    title: 'Species Profile',
+    kind: 'bar',
+    query,
+    params: { ...params, type: '=SPC' },
+    when: { key: 'type', values: ['SPC'] },
+    x: { key: 'scaleSpeciesCode', label: 'Species' },
+    y: { label: 'Volume %', format: 'percent' },
+    series: [{ key: 'volumeFraction', label: 'Volume %' }],
+  },
+  {
+    title: 'Grade Profile',
+    kind: 'bar',
+    query,
+    params: { ...params, type: '=GRD' },
+    when: { key: 'type', values: ['GRD'] },
+    x: { key: 'scaleGradeCode', label: 'Grades' },
+    y: { label: 'Volume %', format: 'percent' },
+    series: [{ key: 'volumeFraction', label: 'Volume %' }],
+  },
+];
+
+/** P861/P866/P871 totals: the parent's weight printed under the rows' Fraction column. */
+const WEIGHT_UNDER_FRACTION = { captions: { volumeFraction: 'Weight' }, formats: { volumeFraction: 'number' as const } };
 
 const statTypeField = {
   name: 'type',
@@ -194,9 +225,17 @@ const CATEGORY_COLUMNS: ColumnDef[] = [
 /** P871–P873 "Sample Data" columns. */
 const SAMPLE_DATA_COLUMNS: ColumnDef[] = [
   { key: 'sampleVolume', header: 'Volume', format: 'volume' },
-  { key: 'volumeFraction', header: 'Fraction (%)', format: 'number' },
-  { key: 'ratio', header: 'Ratio', format: 'number' },
+  { key: 'volumeFraction', header: 'Fraction', format: 'percent' },
+  { key: 'ratio', header: 'Ratio', format: 'ratio' },
 ];
+
+/** P871/P872/P873 "Sample Totals": the sample's volume and net weight, and Σ of the rows' ratios. */
+const sampleTotals = (type: 'SPC' | 'GRD' | 'SGR'): TotalsDef => ({
+  label: 'Sample Totals',
+  query: 'sampling.sampleStats.totals',
+  params: { trxId: 'trxId', type: `=${type}` },
+  ...WEIGHT_UNDER_FRACTION,
+});
 
 export const screens: ScreenDef[] = [
   // ── P854/P880 Search For Sampling Plans / List of Sampling Plans ──
@@ -310,15 +349,20 @@ export const screens: ScreenDef[] = [
             { key: 'estimatedLoadSize', header: 'Estimated Size', format: 'number' },
             { key: 'estimatedStandardDeviation', header: 'St Dev', format: 'number' },
             { key: 'optimumSampleCalc', header: 'Optimum Samp', format: 'number' },
-            { key: 'optimumPrecisionCalc', header: 'Optimum Prec', format: 'number' },
+            { key: 'optimumPrecisionCalc', header: 'Optimum Prec', format: 'percent' },
             { key: 'optimumFrequencyCalc', header: 'Optimum Freq', format: 'number' },
             { key: 'sampleCountConstraint', header: 'Constraint Samp', format: 'number' },
             { key: 'precisionConstraint', header: 'Constraint Prec', format: 'number' },
             { key: 'targetSampleCalc', header: 'Target Samp', format: 'number' },
-            { key: 'targetPrecisionCalc', header: 'Target Prec', format: 'number' },
+            { key: 'targetPrecisionCalc', header: 'Target Prec', format: 'percent' },
             { key: 'targetFrequencyCalc', header: 'Target Freq', format: 'number' },
           ],
           rowLink: { screen: 'stratum-plan', params: { stratumPlanId: 'stratumPlanId' } },
+          // P883 "Population Totals" and "Population Stats" (hbs3:calculatePopulationTotals).
+          totals: [
+            { label: 'Population Totals', query: 'sampling.stratumPlans.totals', params: { planId: 'planId' }, labelColumn: 'stratumName' },
+            { label: 'Population Stats', query: 'sampling.stratumPlans.stats', params: { planId: 'planId' }, labelColumn: 'stratumName' },
+          ],
         },
       },
       {
@@ -341,8 +385,13 @@ export const screens: ScreenDef[] = [
             { key: 'billedLoadsActual', header: 'Billed Loads Act.', format: 'number' },
             { key: 'volumePlan', header: 'Volume Plan', format: 'volume' },
             { key: 'volumeActual', header: 'Volume Act.', format: 'volume' },
-            { key: 'precisionPlan', header: 'Precision Plan', format: 'number' },
-            { key: 'precisionActual', header: 'Precision Act.', format: 'number' },
+            { key: 'precisionPlan', header: 'Precision Plan', format: 'percent' },
+            { key: 'precisionActual', header: 'Precision Act.', format: 'percent' },
+          ],
+          // P882 "Population Totals" (sums) and "Population Stats" (population load size, precision).
+          totals: [
+            { label: 'Population Totals', query: 'sampling.planComparison.totals', params: { planId: 'planId' }, labelColumn: 'stratumName' },
+            { label: 'Population Stats', query: 'sampling.planComparison.stats', params: { planId: 'planId' }, labelColumn: 'stratumName' },
           ],
         },
       },
@@ -487,8 +536,17 @@ export const screens: ScreenDef[] = [
           columns: [
             { key: 'scaleSpeciesCode', header: 'Species' },
             { key: 'scaleGradeCode', header: 'Grade' },
-            { key: 'defaultRatio', header: 'Ratio', format: 'number' },
-            { key: 'fraction', header: 'Fraction (%)', format: 'number' },
+            { key: 'defaultRatio', header: 'Ratio', format: 'ratio' },
+            { key: 'fraction', header: 'Fraction', format: 'percent' },
+          ],
+          // P884 "Totals": the sum of the default ratios.
+          totals: [
+            {
+              label: 'Totals',
+              query: 'sampling.stratumComposition.totals',
+              params: { stratumPlanId: 'stratumPlanId' },
+              labelColumn: 'scaleSpeciesCode',
+            },
           ],
           rowLink: {
             screen: 'stratum-composition',
@@ -687,14 +745,23 @@ export const screens: ScreenDef[] = [
       { key: 'sampleLoads', header: 'Sample Loads', format: 'number' },
       { key: 'sampleVolume', header: 'Sample Volume', format: 'volume' },
       { key: 'sampleWeight', header: 'Sample Weight', format: 'number' },
-      { key: 'ratio', header: 'Ratio', format: 'number' },
-      { key: 'sampleLoadSize', header: 'Size', format: 'number' },
+      { key: 'ratio', header: 'Ratio', format: 'ratio' },
+      { key: 'sampleLoadSize', header: 'Size', format: 'volume' },
       { key: 'sampleStandardDeviation', header: 'St.Dev', format: 'number' },
       { key: 'samplingFrequency', header: 'Freq', format: 'number' },
       { key: 'billedLoads', header: 'Billed Loads', format: 'number' },
       { key: 'billedVolume', header: 'Billed Volume', format: 'volume' },
       { key: 'billedWeight', header: 'Billed Weight', format: 'number' },
-      { key: 'precision', header: 'Prec', format: 'number' },
+      { key: 'precision', header: 'Prec', format: 'percent' },
+    ],
+    // P860 "Population Totals": the population's own figures; its stratum count under Stratum Number.
+    totals: [
+      {
+        label: 'Population Totals',
+        query: 'sampling.strata.totals',
+        params: { population: 'population', samplingYear: 'samplingYear' },
+        labelColumn: 'stratumName',
+      },
     ],
     // P860 stratum link → P865 Samples in Stratum (which links on to P866–P877).
     rowLink: {
@@ -720,6 +787,15 @@ export const screens: ScreenDef[] = [
       statTypeField,
     ],
     columns: statColumns,
+    totals: [
+      {
+        label: 'Population Totals',
+        query: 'sampling.populationStats.totals',
+        params: { population: 'population', samplingYear: 'samplingYear' },
+        ...WEIGHT_UNDER_FRACTION,
+      },
+    ],
+    charts: profileCharts('sampling.populationStats.search', { population: 'population', samplingYear: 'samplingYear' }),
   },
 
   // ── P866/P867/P868 Species / Grades / Segregations in Stratum ──
@@ -739,12 +815,25 @@ export const screens: ScreenDef[] = [
       statTypeField,
     ],
     columns: statColumns,
+    totals: [
+      {
+        label: 'Stratum Totals',
+        query: 'sampling.stratumStats.totals',
+        params: { population: 'population', samplingYear: 'samplingYear', stratumNumber: 'stratumNumber' },
+        ...WEIGHT_UNDER_FRACTION,
+      },
+    ],
+    charts: profileCharts('sampling.stratumStats.search', {
+      population: 'population',
+      samplingYear: 'samplingYear',
+      stratumNumber: 'stratumNumber',
+    }),
   },
 
-  // ── P865 List of Samples in a Stratum (+ P870 categories, P875–P877 chart data) ──
-  // The legacy P875–P877 Cewolf charts are shown as their data: the app has no chart
-  // library. P876 (ratio vs scale date) and P877 (volume vs weight) plot the sample rows
-  // of the "Samples" tab; P875 is the "Sample Loads by Scale Month" tab.
+  // ── P865 List of Samples in a Stratum (+ P870 categories, P875–P877 charts) ──
+  // P876 (ratio vs scale date) and P877 (volume vs weight) chart the sample rows of the
+  // "Samples" tab, with the stratum mean and ±2 standard deviations; P875 charts the
+  // "Sample Loads by Scale Month" tab.
   {
     kind: 'detail',
     id: 'stratum-samples',
@@ -782,11 +871,16 @@ export const screens: ScreenDef[] = [
           { key: 'sampleLoads', label: 'Loads', format: 'number' },
           { key: 'sampleVolume', label: 'Volume', format: 'volume' },
           { key: 'sampleWeight', label: 'Weight', format: 'number' },
-          { key: 'ratio', label: 'Ratio', format: 'number' },
-          { key: 'sampleLoadSize', label: 'Size', format: 'number' },
+          { key: 'ratio', label: 'Ratio', format: 'ratio' },
+          { key: 'sampleLoadSize', label: 'Size', format: 'volume' },
           { key: 'sampleStandardDeviation', label: 'StDev', format: 'number' },
           { key: 'samplingFrequency', label: 'Freq', format: 'number' },
-          { key: 'precision', label: 'Prec', format: 'number' },
+          { key: 'minusTwoStdDev', label: 'Minus 2SD', format: 'ratio' },
+          { key: 'plusTwoStdDev', label: 'Plus 2SD', format: 'ratio' },
+          { key: 'billedLoads', label: 'Billed Loads', format: 'number' },
+          { key: 'billedVolume', label: 'Billed Volume', format: 'volume' },
+          { key: 'billedWeight', label: 'Billed Weight', format: 'number' },
+          { key: 'precision', label: 'Prec', format: 'percent' },
         ],
       },
       {
@@ -805,7 +899,7 @@ export const screens: ScreenDef[] = [
             { key: 'segregationCount', header: 'Segr.', format: 'number' },
             { key: 'totalSampleVolume', header: 'Volume', format: 'volume' },
             { key: 'totalSampleWeight', header: 'Weight', format: 'number' },
-            { key: 'ratio', header: 'Ratio', format: 'number' },
+            { key: 'ratio', header: 'Ratio', format: 'ratio' },
             { key: 'ratioOutlier', header: 'Outlier', format: 'yesno' },
             { key: 'predominantSpecies', header: 'Species 2/3' },
             { key: 'firstMajorSpecies', header: 'Species 1/3' },
@@ -816,6 +910,32 @@ export const screens: ScreenDef[] = [
           ],
           // Segr. / Species List / Grade List links → P871–P873.
           rowLink: { screen: 'sample-statistics', params: { trxId: 'trxId' } },
+          charts: [
+            {
+              title: 'Sample Ratio versus Scale Date',
+              kind: 'scatterLine',
+              x: { key: 'scaleDate', label: 'Scale Date', scale: 'time' },
+              y: { label: 'Sample Ratio (M3/tonne)' },
+              series: [
+                { key: 'ratio', label: 'Samples' },
+                { key: 'meanRatio', label: 'Mean', line: true },
+                { key: 'plusTwoStdDev', label: '+2 stDev', line: true },
+                { key: 'minusTwoStdDev', label: '-2 stDev', line: true },
+              ],
+            },
+            {
+              title: 'Sample Volume versus Sample Weight',
+              kind: 'scatterLine',
+              x: { key: 'totalSampleWeight', label: 'Sample Weight', scale: 'linear' },
+              y: { label: 'Sample Volume' },
+              series: [
+                { key: 'totalSampleVolume', label: 'Samples' },
+                { key: 'meanVolume', label: 'Mean', line: true },
+                { key: 'plusTwoVolume', label: '+2 stDev', line: true },
+                { key: 'minusTwoVolume', label: '-2 stDev', line: true },
+              ],
+            },
+          ],
         },
       },
       {
@@ -842,6 +962,15 @@ export const screens: ScreenDef[] = [
           columns: [
             { key: 'monthLabel', header: 'Scale Month' },
             { key: 'sampleLoads', header: 'Sample Loads', format: 'number' },
+          ],
+          charts: [
+            {
+              title: 'Sample Loads versus Scale Month',
+              kind: 'bar',
+              x: { key: 'monthLabel', label: 'Scale Month' },
+              y: { label: 'Sample Loads' },
+              series: [{ key: 'sampleLoads', label: 'Sample Loads' }],
+            },
           ],
         },
       },
@@ -883,6 +1012,16 @@ export const screens: ScreenDef[] = [
           query: 'sampling.sampleStats.list',
           params: { trxId: 'trxId', type: '=SPC' },
           columns: [{ key: 'scaleSpeciesCode', header: 'Species' }, ...SAMPLE_DATA_COLUMNS],
+          totals: [sampleTotals('SPC')],
+          charts: [
+            {
+              title: 'Species Profile',
+              kind: 'bar',
+              x: { key: 'scaleSpeciesCode', label: 'Species' },
+              y: { label: 'Volume %', format: 'percent' },
+              series: [{ key: 'volumeFraction', label: 'Volume %' }],
+            },
+          ],
         },
       },
       {
@@ -891,6 +1030,16 @@ export const screens: ScreenDef[] = [
           query: 'sampling.sampleStats.list',
           params: { trxId: 'trxId', type: '=GRD' },
           columns: [{ key: 'scaleGradeCode', header: 'Grade' }, ...SAMPLE_DATA_COLUMNS],
+          totals: [sampleTotals('GRD')],
+          charts: [
+            {
+              title: 'Grade Profile',
+              kind: 'bar',
+              x: { key: 'scaleGradeCode', label: 'Grades' },
+              y: { label: 'Volume %', format: 'percent' },
+              series: [{ key: 'volumeFraction', label: 'Volume %' }],
+            },
+          ],
         },
       },
       {
@@ -903,6 +1052,7 @@ export const screens: ScreenDef[] = [
             { key: 'scaleGradeCode', header: 'Grade' },
             ...SAMPLE_DATA_COLUMNS,
           ],
+          totals: [sampleTotals('SGR')],
         },
       },
     ],

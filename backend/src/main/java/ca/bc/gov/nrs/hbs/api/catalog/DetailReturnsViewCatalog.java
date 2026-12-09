@@ -80,11 +80,16 @@ public class DetailReturnsViewCatalog implements QueryCatalog {
     return QueryDefinition.builder("detailReturns.errors")
         .legacy("hbs2:hbsDetailEditErrors (LogTallyTableHeader.jsp)")
         .capability(Capability.SCALE_RETURNS_VIEW)
-        .sql("SELECT e.ddn, e.version, e.code, heemc.description, e.category, e.error_level,"
-            + " heemc.hbs_edit_err_responsiblty_code AS responsibility, e.error_timestamp"
+        // Level: where the error sits (the return version or one of its log lines).
+        // Responsibility: who must fix it, from HBS_EDIT_ERR_RESPONSIBLTY_CODE.
+        .sql("SELECT e.ddn, e.version, e.code, heemc.description, e.category,"
+            + " CASE e.error_level WHEN 'VER' THEN 'Version' ELSE 'Log Detail' END AS error_level,"
+            + " NVL(herc.description, heemc.hbs_edit_err_responsiblty_code) AS responsibility, e.error_timestamp"
             + " FROM (" + ALL_ERRORS + ") e"
             + " LEFT JOIN hbs_edit_err_message_code heemc ON heemc.hbs_edit_err_message_code = e.code"
-            + " AND heemc.hbs_edit_err_category_code = e.category WHERE 1=1")
+            + " AND heemc.hbs_edit_err_category_code = e.category"
+            + " LEFT JOIN hbs_edit_err_responsiblty_code herc"
+            + " ON herc.hbs_edit_err_responsiblty_code = heemc.hbs_edit_err_responsiblty_code WHERE 1=1")
         .filter(ddn("e.ddn"))
         .filter(version("e.version"))
         .clientScope(childFence("e.ddn"))

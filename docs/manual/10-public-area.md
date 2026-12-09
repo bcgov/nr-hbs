@@ -16,6 +16,14 @@ are shown as "Not Releasable".
 | **Stratum Advisor** | Which stratum a load belongs to |
 | **Public User Services** | **How to get access** |
 
+A timber mark's page opens on its latest confirmed appraisal. To see an
+earlier one, select its row on the **Appraisal History** tab, as described in
+[Queries](02-queries.md#look-up-a-timber-marks-appraisals).
+
+The billing history, scaling history and statement pages carry a notice that
+the information may be released under the *Freedom of Information and
+Protection of Privacy Act*, with the contact for questions.
+
 Searches in the public area return a limited number of rows. If you send a
 lot of requests in a short time you are asked to wait before trying again.
 

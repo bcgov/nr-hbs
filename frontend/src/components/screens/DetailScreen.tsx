@@ -41,7 +41,7 @@ import { useLazyTabs } from '@/hooks/useLazyTabs';
 import { originState, useHereAsOrigin } from '@/lib/navOrigin';
 import { can } from '@/routes/access';
 import { runCommand, type Row } from '@/services/screens';
-import type { DetailScreenDef, DetailSection } from '@/screens/types';
+import type { DetailScreenDef, DetailSection, DetailTable } from '@/screens/types';
 
 import ActionButton from './ActionButton';
 import { BulkActionBar, SelectCell, rowSelectable, useBulkActions } from './BulkActions';
@@ -49,8 +49,11 @@ import DownloadCell, { DownloadColumnCell } from './DownloadCell';
 import { formatValue } from './format';
 import { linkHref, reportApplies } from './links';
 import ReportButton from './ReportButton';
+import ScreenChart from './ScreenChart';
 import ScreenLayout from './ScreenLayout';
 import { useScreenApi } from './screenApi';
+import PrintTables from './PrintTables';
+import TotalsRow from './TotalsRow';
 
 type Field = NonNullable<DetailSection['fields']>[number];
 
@@ -83,15 +86,15 @@ const isLongText = (f: Field, record: Row) => {
 };
 
 /** A child table of a detail record (segregations, history, versions …), on the grey tab canvas. */
-const SectionTable: FC<{ section: DetailSection; record: Row; origin: ReturnType<typeof useHereAsOrigin> }> = ({
-  section,
-  record,
-  origin,
-}) => {
+const SectionTable: FC<{
+  section: { title: string };
+  table: DetailTable;
+  record: Row;
+  origin: ReturnType<typeof useHereAsOrigin>;
+}> = ({ section, table, record, origin }) => {
   const navigate = useNavigate();
   const api = useScreenApi();
   const user = useScopedUser();
-  const table = section.table!;
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | undefined>();
   const [attempt, setAttempt] = useState(0);
@@ -216,11 +219,17 @@ const SectionTable: FC<{ section: DetailSection; record: Row; origin: ReturnType
                       </TableRow>
                     );
                   })}
+                  {(table.totals ?? []).map((t) => (
+                    <TotalsRow key={t.label} totals={t} columns={table.columns} source={record} leading={hasBulk ? 1 : 0} />
+                  ))}
                 </TableBody>
               </Table>
             </TableContainer>
           </div>
         ) : null}
+        {(table.charts ?? []).map((c) => (
+          <ScreenChart key={c.title} chart={c} rows={rows} source={record} />
+        ))}
       </AsyncBoundary>
     </>
   );
@@ -294,19 +303,22 @@ export const DetailScreen: FC<{ screen: DetailScreenDef }> = ({ screen }) => {
   const offered = (id?: string) => !screen.actionsAvailable || !id || (available?.has(id) ?? false);
 
   const fieldSections = screen.sections.filter((s) => s.fields?.length);
-  const tableSections = screen.sections.filter((s) => s.table);
+  const tableSections = screen.sections.filter((s) => s.table || s.tables?.length);
 
   // The record's identifiers — its key fields, plus its status — pinned above
   // the tabs, as FTA's tombstone pins a tenure's file id, type and status.
-  const tombstone = useMemo(() => {
+  const tombstoneFields = useMemo((): Field[] => {
     if (!record || screen.tombstone === false) return [];
+    if (Array.isArray(screen.tombstone)) {
+      return screen.tombstone.filter((f) => record[f.key] !== null && record[f.key] !== undefined && record[f.key] !== '');
+    }
     const all = fieldSections.flatMap((s) => s.fields ?? []);
-    const picked = [
+    return [
       ...screen.keys.map((k) => all.find((f) => f.key === k)).filter((f): f is Field => !!f),
       ...all.filter((f) => f.format === 'status').slice(0, 1),
     ];
-    return picked.map((f) => ({ label: f.label, value: fieldValue(f, record) }));
   }, [fieldSections, record, screen.keys, screen.tombstone]);
+  const tombstone = record ? tombstoneFields.map((f) => ({ label: f.label, value: fieldValue(f, record) })) : [];
 
   const editHref =
     record && screen.editLink && can(user, screen.editLink.capability) && offered(screen.actionsAvailable?.editAction)
@@ -379,7 +391,29 @@ export const DetailScreen: FC<{ screen: DetailScreenDef }> = ({ screen }) => {
         ...tableSections.map((s) => ({
           label: s.title,
           icon: sectionIcon(s.title),
-          render: () => <SectionTable section={s} record={record} origin={here} />,
+          render: () =>
+            s.tables?.length ? (
+              <div className="hbs-detail__tables">
+                {s.print && (
+                  <div className="hbs-detail__print">
+                    <PrintTables
+                      title={`${screen.title} — ${s.title}`}
+                      header={tombstoneFields.map((f) => ({ label: f.label, value: formatValue(record[f.key], f.format === 'status' ? 'text' : f.format) }))}
+                      tables={s.tables}
+                      record={record}
+                    />
+                  </div>
+                )}
+                {s.tables.map((t) => (
+                  <section key={t.title} className="hbs-detail__table-group">
+                    <h3 className="hbs-detail__table-title">{t.title}</h3>
+                    <SectionTable section={t} table={t} record={record} origin={here} />
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <SectionTable section={s} table={s.table!} record={record} origin={here} />
+            ),
         })),
       ]
     : [];

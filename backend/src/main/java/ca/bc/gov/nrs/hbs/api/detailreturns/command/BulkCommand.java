@@ -96,7 +96,7 @@ public class BulkCommand implements WorkflowCommand {
 
   @Override
   public Capability capability() {
-    return Capability.DETAIL_RETURN_EDIT;
+    return Capability.DETAIL_RETURN_BULK;
   }
 
   @Override

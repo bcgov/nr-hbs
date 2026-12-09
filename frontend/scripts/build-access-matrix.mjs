@@ -221,7 +221,7 @@ for (const s of SCREENS) {
     if (op) ops.push({ op, label: l.label ?? (op === 'W' ? 'Add' : 'Edit'), command: linkCommand(l.screen ? `/${s.area}/${l.screen}` : l.path), cap: l.capability, note: `opens ${l.screen ?? l.path}` });
   }
   for (const a of [...(s.actions ?? []), ...(s.rowActions ?? [])]) ops.push({ op: classify(a.command, a.label), label: a.label, command: a.command, cap: a.capability, note: a.showWhen ? 'only for records in the right state' : '' });
-  for (const a of [...(s.bulkActions ?? []), ...(s.sections ?? []).flatMap((x) => x.table?.bulkActions ?? [])])
+  for (const a of [...(s.bulkActions ?? []), ...(s.sections ?? []).flatMap((x) => [x.table, ...(x.tables ?? [])].flatMap((t) => t?.bulkActions ?? []))])
     ops.push({ op: classify(a.command, a.label), label: `${a.label} (selected rows)`, command: a.command, cap: a.capability, note: '' });
   if (s.actionsAvailable) ops.forEach((o) => o.op !== 'R' && (o.note = [o.note, 'buttons also filtered per record by the backend'].filter(Boolean).join('; ')));
   pages.push({ area: AREA_LABEL[s.area] ?? s.area, page: s.title, menu: s.nav === false || (s.kind !== 'search' && s.nav !== true) ? '' : (s.navLabel ?? s.title), path: screenPath(s), legacy: s.legacy, kind: s.kind, ops });
@@ -256,9 +256,9 @@ const BESPOKE = [
   {
     area: 'Scale Returns', page: 'Detail Returns bulk requests', path: '/scale-returns/detail-bulk', legacy: 'P560A/P561',
     ops: [
-      { op: 'R', label: 'Open, search', command: 'detailReturns.search', cap: 'DETAIL_RETURN_EDIT' },
-      { op: 'U', label: 'Release / Re-Edit / Hold / Update return data (selected)', command: 'detailReturns.bulk', cap: 'DETAIL_RETURN_EDIT', note: 'page also opens with DETAIL_RETURN_APPROVE' },
-      { op: 'D', label: 'Discard (selected)', command: 'detailReturns.bulk', cap: 'DETAIL_RETURN_EDIT' },
+      { op: 'R', label: 'Open, search', command: 'detailReturns.search', cap: 'DETAIL_RETURN_BULK' },
+      { op: 'U', label: 'Release / Re-Edit / Hold / Update return data (selected)', command: 'detailReturns.bulk', cap: 'DETAIL_RETURN_BULK', note: 'each request is re-checked per row' },
+      { op: 'D', label: 'Discard (selected)', command: 'detailReturns.bulk', cap: 'DETAIL_RETURN_BULK' },
     ],
   },
   {

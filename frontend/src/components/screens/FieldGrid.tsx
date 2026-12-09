@@ -3,6 +3,9 @@ import { useEffect, useMemo, type FC } from 'react';
 import { useScopedUser } from '@/context/org/useOrg';
 import type { FieldDef, Option } from '@/screens/types';
 
+import ClientComboBox from '@/components/ClientComboBox';
+import RequiredLabel from '@/components/RequiredLabel';
+
 import FieldInput from './FieldInput';
 
 interface FieldGridProps {
@@ -13,7 +16,7 @@ interface FieldGridProps {
   errors?: Record<string, string>;
   readOnly?: (field: FieldDef) => boolean;
   /**
-   * Search criteria offer "Any" as a select's empty choice (no filter); a form
+   * Search criteria offer "All" as a select's empty choice (no filter); a form
    * asks the user to choose.
    */
   mode?: 'criteria' | 'form';
@@ -62,7 +65,7 @@ const withAvailableOptions = (f: FieldDef, values: Record<string, string>, roles
  */
 const locationPartner = (fields: FieldDef[], i: number): FieldDef | undefined => {
   const next = fields[i + 1];
-  return fields[i].type === 'client' && next && next.maxLength === 2 && /^loc/i.test(next.label)
+  return fields[i]?.type === 'client' && next && !next.type && /^(client )?loc/i.test(next.label)
     ? next
     : undefined;
 };
@@ -123,6 +126,37 @@ export const FieldGrid: FC<FieldGridProps> = ({
             );
           }
         }
+        // A client's Location partner is part of the client lookup, rendered with it.
+        if (locationPartner(fields, i - 1)) return cells;
+        if (partner) {
+          const enabled = isEnabled(f, values);
+          cells.push(
+            <ClientComboBox
+              key={f.name}
+              id={`${idPrefix}-${f.name}`}
+              titleText={<RequiredLabel text={f.label} required={!!f.required} suffix={f.labelSuffix} />}
+              helperText={f.helperText}
+              clientNumber={values[f.name] ?? ''}
+              clientLocnCode={values[partner.name] ?? ''}
+              onChange={(next) => {
+                if (next.clientNumber !== (values[f.name] ?? '')) onChange(f.name, next.clientNumber);
+                if (next.clientLocnCode !== (values[partner.name] ?? '')) onChange(partner.name, next.clientLocnCode);
+              }}
+              invalid={!!errors?.[f.name]}
+              invalidText={errors?.[f.name]}
+              disabled={readOnly?.(f) || !enabled}
+              locationDisabled={readOnly?.(partner) || !isEnabled(partner, values)}
+              location={partner.required ? 'required' : 'optional'}
+              locationTitleText={<RequiredLabel text={partner.label} required={!!partner.required} suffix={partner.labelSuffix} />}
+              locationHelperText={partner.helperText}
+              locationInvalidText={errors?.[partner.name]}
+              locationBlankText={mode === 'form' ? 'Choose…' : 'All locations'}
+              clientClassName={['hbs-field-grid__cell', spanClass(effectiveSpan(f))].filter(Boolean).join(' ')}
+              locationClassName="hbs-field-grid__cell"
+            />,
+          );
+          return cells;
+        }
         cells.push(
           <div key={f.name} className={['hbs-field-grid__cell', spanClass(effectiveSpan(f)), f.align === 'center' && 'hbs-field-grid__center'].filter(Boolean).join(' ')}>
             <FieldInput
@@ -132,10 +166,7 @@ export const FieldGrid: FC<FieldGridProps> = ({
               idPrefix={idPrefix}
               readOnly={readOnly?.(f) || !isEnabled(f, values)}
               invalidText={errors?.[f.name]}
-              emptyOption={mode === 'form' || f.required ? 'Choose…' : 'Any'}
-              onLocationPick={
-                partner && !readOnly?.(partner) ? (code) => onChange(partner.name, code) : undefined
-              }
+              emptyOption={mode === 'form' || f.required ? 'Choose…' : (f.emptyLabel ?? 'All')}
             />
           </div>,
         );

@@ -148,6 +148,26 @@ test('scale returns', async ({ page }) => {
 
 test('stratum planner', async ({ page }) => {
   await shot(page, '04-sampling-plans', '/stratum-planner/sampling-plans');
+
+  // The Population Totals row and the Species Profile chart (TEST population 1004, 2023).
+  const statsUrl = '/stratum-planner/sampling-population-stats?population=1004&samplingYear=2023&type=SPC';
+  if (await shot(page, '04-population-species', statsUrl, { search: true })) {
+    const chart = page.locator('.hbs-chart svg').first();
+    await expect(chart).toBeVisible({ timeout: 25_000 });
+    await page.waitForTimeout(700);
+    await anonymize(page);
+    const box = await page.evaluate(() => {
+      const top = document.querySelector('.fsp-search__table')!.getBoundingClientRect().top + window.scrollY;
+      const bottom = document.querySelector('.hbs-chart')!.getBoundingClientRect().bottom + window.scrollY;
+      return { top, bottom };
+    });
+    await page.screenshot({
+      path: path.join(OUT, '04-population-species.png'),
+      fullPage: true,
+      clip: { x: 0, y: Math.max(0, box.top - 120), width: 1440, height: Math.min(1100, box.bottom - box.top + 140) },
+      animations: 'disabled',
+    });
+  }
 });
 
 test('rating', async ({ page }) => {

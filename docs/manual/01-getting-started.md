@@ -71,7 +71,8 @@ Most screens are searches. They all work the same way:
 
 1. Fill in the **criteria** at the top. Fields marked with `*` are required.
    Some searches ask for "at least one of" a set of fields; the description
-   under the title says which.
+   under the title says which. A drop-down left at **All** doesn't narrow the
+   search.
 2. Select **Search**. Results appear in the grey panel below with a count.
 3. Select a column heading to sort, where the column allows it. Use the
    pager at the bottom to move between pages or change the page size.
@@ -87,12 +88,30 @@ session, so going back to a search screen shows the same results.
 
 Timber marks, licences and codes are converted to upper case as you type.
 
+Type dates as YYYY-MM-DD, or pick them from the calendar that opens under the
+field. **Tab** keeps the date you typed and moves to the next field.
+
+Some criteria are a set of check boxes, such as **Version Status** or
+**Billing Type**. Tick every value you want; the search finds records with
+any of them. A long set has **Check All** and **Clear All**.
+
+Client fields work the same everywhere. Type a client number, acronym or
+name and pick the client from the list; each client shows its status (for
+example *Active*). Where there is a **Location** next to it, it then lists
+only that client's locations. In a search, leaving the location at **All
+locations** covers every location. You can also type a client number without
+picking it.
+
 ## Printing and downloading
 
 Buttons such as **Print**, **Download PDF** or **Download CSV** run a report
 from your current criteria or the record you are viewing, and download the
 file. Some screens have a single **Print** menu with several reports; some
 open a small dialog asking for report options first.
+
+Each report shows a **Request No.** in its heading and the run date and time
+in Pacific time. Quote the request number when you ask for help with a
+report.
 
 ## Making changes
 

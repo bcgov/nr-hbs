@@ -137,6 +137,8 @@ setup('authenticate via IDIR', async ({ page, context }) => {
   const idirPassword = process.env.E2E_IDIR_PASSWORD;
   const totpSecret = process.env.E2E_IDIR_TOTP_SECRET;
   const programmatic = Boolean(idirUser && idirPassword);
+  // Room for a person to log in by hand in the headed window (the config allows 90 s).
+  if (!programmatic) setup.setTimeout(360_000);
 
   await gotoWithRetry(page, '/');
   await page.getByTestId('landing-button__idir').click();
@@ -169,7 +171,8 @@ setup('authenticate via IDIR', async ({ page, context }) => {
   // /home (defaultRouteForUser). The route now passes through
   // /authCallback, where the authorization code is exchanged before the app
   // replaces the URL.
-  await page.waitForURL(onLanding, { timeout: 30_000 });
+  // A person typing IDIR + MFA in the headed window needs far longer than a script.
+  await page.waitForURL(onLanding, { timeout: programmatic ? 30_000 : 300_000 });
 
   // Sanity check: the side menu should render once auth + roles resolve.
   // Home is a root link visible to every HBS user (ANY_USER) — the simplest

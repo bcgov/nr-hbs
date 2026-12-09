@@ -42,6 +42,31 @@ const SCALE_TYPES: Option[] = [
   { value: 'W', label: 'Weight Scale' },
 ];
 
+/**
+ * File Type: the legacy named groups (OpqConstants.HBS_FILE_TYPE_GROUPS, in order), not
+ * single codes; the backend expands a group to its file types (FileTypeGroups).
+ */
+const FILE_TYPE_GROUPS: Option[] = [
+  { value: 'REV_CROWN_ST', label: 'Crown Land' },
+  { value: 'MAJOR_TENURE_FILE_TYPE_CODE', label: 'Major Tenures' },
+  { value: 'NON_BCTS_CROWN_TEN', label: 'Non-BCTS Crown Tenures' },
+  { value: 'REV_FEDERAL_ST', label: 'Federal Land' },
+  { value: 'REV_PRIVATE_ST', label: 'Private Land' },
+  { value: 'REV_BCTS_ST', label: 'BC Timber Sales' },
+  { value: 'REV_BCTS_SEC20_ST', label: 'BC Timber Sales Section 20' },
+  { value: 'REV_FOREST_LIC_ST', label: 'Forest Licences' },
+  { value: 'REV_TFL_ST', label: 'Tree Farm Licences (Schedule B)' },
+  { value: 'REV_WOODLOT_LIC_ST', label: 'Woodlot Licences' },
+  { value: 'REV_TIMBER_LIC_ST', label: 'Timber Licences' },
+  { value: 'REV_COMSALV_LIC_ST', label: 'Community Salvage Licences' },
+  { value: 'REV_COMFOR_AGR_ST', label: 'Community Forest Agreements' },
+  { value: 'REV_ROAD_PERMIT_ST', label: 'Road Permits' },
+  { value: 'REV_XMAS_PERMIT_ST', label: 'Christmas Tree Permits' },
+  { value: 'REV_OCC_LTC_ST', label: 'Occupant Licences To Cut' },
+  { value: 'REV_FOR_LTC_ST', label: 'Forestry Licences to Cut' },
+  { value: 'REV_MASTER_LTC_ST', label: 'Master Licences to Cut' },
+];
+
 const BILLING_TYPES: Option[] = [
   { value: 'Normal', label: 'Normal' },
   { value: 'Cruise', label: 'Cruise Based' },
@@ -181,10 +206,10 @@ const ISSUED_DOC_REPORTS: ReportLinkDef[] = [
 // ── Harvest history (P431 / P441) ───────────────────────────────────────────
 
 const HISTORY_SELECTION_FIELDS: FieldDef[] = [
-  { name: 'regionDistrict', label: 'Region/District Harvested', codeList: 'codes.orgUnits', group: 'Selection' },
+  { name: 'regionDistrict', label: 'Region/District Harvested', codeList: 'codes.orgUnitsWithAreas', group: 'Selection' },
   { name: 'clientNumber', label: 'Mark Holder - Client Number', type: 'client', group: 'Selection' },
   { name: 'clientLocation', label: 'Location', maxLength: 2, group: 'Selection' },
-  { name: 'fileType', label: 'File Type', codeList: 'codes.queries.fileTypes', group: 'Selection' },
+  { name: 'fileType', label: 'File Type', type: 'select', options: FILE_TYPE_GROUPS, emptyLabel: 'All Land', group: 'Selection' },
   { name: 'mgmtUnitType', label: 'Management Unit Type', type: 'select', options: MGMT_UNIT_TYPES, group: 'Selection' },
   { name: 'mgmtUnitNo', label: 'Management Unit Number', upper: true, maxLength: 4, group: 'Selection' },
   {
@@ -209,7 +234,17 @@ const HISTORY_FILTER_FIELDS: FieldDef[] = [
   { name: 'species', label: 'Species', codeList: 'codes.queries.species', group: 'Filters' },
   { name: 'product', label: 'Product', codeList: 'codes.queries.products', group: 'Filters' },
   { name: 'grade', label: 'Grade', codeList: 'codes.queries.grades', group: 'Filters' },
-  { name: 'billingType', label: 'Billing Type', type: 'select', options: BILLING_TYPES, group: 'Filters' },
+  // Legacy check boxes: Normal ticked by default, at least one required (MarkMonthlyBillingAction).
+  {
+    name: 'billingType',
+    label: 'Billing Type',
+    type: 'checkboxes',
+    options: BILLING_TYPES,
+    defaultValue: 'Normal',
+    required: true,
+    span: 2,
+    group: 'Filters',
+  },
 ];
 
 const historyReportConfig = (groups: Option[]): FieldDef[] => [
@@ -341,7 +376,7 @@ export const screens: ScreenDef[] = [
       { name: 'scalingFrom', label: 'From', type: 'date', required: true, group: 'Month Scaled Interval' },
       { name: 'scalingTo', label: 'To', labelSuffix: '(up to 12 months)', type: 'date', required: true, group: 'Month Scaled Interval' },
       ...HISTORY_SELECTION_FIELDS,
-      { name: 'regionScaled', label: 'Region/District Scaled', codeList: 'codes.orgUnits', group: 'Selection' },
+      { name: 'regionScaled', label: 'Region/District Scaled', codeList: 'codes.orgUnitsWithAreas', group: 'Selection' },
       { name: 'scaleSite', label: 'Scale Site', upper: true, maxLength: 4, group: 'Selection' },
       ...HISTORY_FILTER_FIELDS,
       ...historyReportConfig(SCALING_GROUPS),
@@ -457,6 +492,7 @@ export const screens: ScreenDef[] = [
     query: 'statementTransmissions.search',
     criteria: [
       { name: 'clientNumber', label: 'Client Number', type: 'client' },
+      { name: 'clientLocation', label: 'Client Location', maxLength: 2 },
       {
         name: 'clientLocationOption',
         label: 'Client Locations',
@@ -468,7 +504,6 @@ export const screens: ScreenDef[] = [
         ],
         helperText: 'Associated: the locations you receive documents for',
       },
-      { name: 'clientLocation', label: 'Client Location', maxLength: 2, helperText: 'Blank for All Locations' },
       { name: 'fromDate', label: 'From Date', type: 'date', group: 'Transmissions Between ...' },
       { name: 'toDate', label: 'To Date', type: 'date', group: 'Transmissions Between ...' },
       {
@@ -537,13 +572,13 @@ export const screens: ScreenDef[] = [
       { name: 'issueDateTo', label: 'Billing Date Range To', type: 'date', group: 'Please enter at least one date range (up to 12 months)' },
       { name: 'scaleDateFrom', label: 'Scale Date Range From', type: 'date', group: 'Please enter at least one date range (up to 12 months)' },
       { name: 'scaleDateTo', label: 'Scale Date Range To', type: 'date', group: 'Please enter at least one date range (up to 12 months)' },
-      { name: 'regionHarvested', label: 'Region / District of Harvest', codeList: 'codes.orgUnits', group: 'Harvest' },
-      { name: 'fileType', label: 'File Type', codeList: 'codes.queries.fileTypes', group: 'Harvest' },
+      { name: 'regionHarvested', label: 'Region / District of Harvest', codeList: 'codes.orgUnitsWithAreas', group: 'Harvest' },
+      { name: 'fileType', label: 'File Type', type: 'select', options: FILE_TYPE_GROUPS, emptyLabel: 'All Land', group: 'Harvest' },
       { name: 'mgmtUnitType', label: 'Management Unit Type', type: 'select', options: MGMT_UNIT_TYPES, group: 'Harvest' },
       { name: 'mgmtUnitNo', label: 'Management Unit Number', upper: true, maxLength: 4, group: 'Harvest' },
       { name: 'forestFileId', label: 'Forest File ID', upper: true, maxLength: 10, group: 'Harvest' },
       { name: 'timberMark', label: 'Timber Mark', upper: true, maxLength: 6, group: 'Harvest' },
-      { name: 'regionScaled', label: 'Region / District of Scale', codeList: 'codes.orgUnits', group: 'Scale' },
+      { name: 'regionScaled', label: 'Region / District of Scale', codeList: 'codes.orgUnitsWithAreas', group: 'Scale' },
       { name: 'scaleSite', label: 'Scale Site', upper: true, maxLength: 4, group: 'Scale' },
       { name: 'population', label: 'Population', maxLength: 4, group: 'Population/Stratum/Year (P, P/Y or P/S/Y) (Weigh scale only)' },
       { name: 'stratum', label: 'Stratum', maxLength: 2, group: 'Population/Stratum/Year (P, P/Y or P/S/Y) (Weigh scale only)' },
@@ -578,6 +613,7 @@ export const screens: ScreenDef[] = [
           RB_SCALE_DATE_FROM: 'scaleDateFrom',
           RB_SCALE_DATE_TO: 'scaleDateTo',
           RB_REGION_HARVESTED: 'regionHarvested',
+          RB_FILE_TYPE1: 'fileType',
           RB_MGMT_UNIT_TYPE_CODE: 'mgmtUnitType',
           RB_MGMT_UNIT_NUMBER: 'mgmtUnitNo',
           RB_LICENCE: 'forestFileId',
@@ -598,6 +634,7 @@ export const screens: ScreenDef[] = [
           RB_SCALE_DATE_FROM: 'scaleDateFrom',
           RB_SCALE_DATE_TO: 'scaleDateTo',
           RB_REGION_HARVESTED: 'regionHarvested',
+          RB_FILE_TYPE1: 'fileType',
           RB_MGMT_UNIT_TYPE_CODE: 'mgmtUnitType',
           RB_MGMT_UNIT_NUMBER: 'mgmtUnitNo',
           RB_LICENCE: 'forestFileId',
@@ -764,7 +801,6 @@ export const screens: ScreenDef[] = [
             Avg_Rate_NInterior: 'northRate',
             Avg_Rate_SInterior: 'southRate',
             WSAGED_SCALED_PRIORTO: 'scaledPriorTo',
-            WSAGED_JOB: '=0',
           },
         },
       ],
@@ -859,6 +895,8 @@ export const screens: ScreenDef[] = [
     capability: 'QUERIES_VIEW',
     query: 'timberMarks.detail',
     keys: ['timberMark'],
+    notes:
+      'Shows the latest confirmed appraisal. Select a row in Appraisal History to see that appraisal’s species, cruise volumes and rates.',
     sections: [
       {
         title: 'Timber Mark Information',
@@ -938,7 +976,7 @@ export const screens: ScreenDef[] = [
         title: 'Appraised Species / Cruise Volume',
         table: {
           query: 'timberMarks.species',
-          params: { timberMark: 'timberMark' },
+          params: { timberMark: 'timberMark', appEffectiveDate: 'appEffectiveDate' },
           columns: [
             { key: 'species', header: 'Appraised Species' },
             { key: 'speciesVolume', header: 'Cruise Volume', format: 'volume' },
@@ -949,7 +987,7 @@ export const screens: ScreenDef[] = [
         title: 'Stumpage Rates',
         table: {
           query: 'timberMarks.stumpageRates',
-          params: { timberMark: 'timberMark' },
+          params: { timberMark: 'timberMark', appEffectiveDate: 'appEffectiveDate' },
           columns: [
             { key: 'stmpgRteEfctvDt', header: 'Rate Effective Date', format: 'date' },
             { key: 'reserveRate', header: 'Reserve Rate', format: 'money' },
@@ -964,7 +1002,7 @@ export const screens: ScreenDef[] = [
         title: 'Species / Grade / Product Rates',
         table: {
           query: 'timberMarks.spgRates',
-          params: { timberMark: 'timberMark' },
+          params: { timberMark: 'timberMark', appEffectiveDate: 'appEffectiveDate' },
           columns: [
             { key: 'speciesCode', header: 'Species Code' },
             { key: 'gradeCode', header: 'Grade Code' },
@@ -982,6 +1020,8 @@ export const screens: ScreenDef[] = [
         table: {
           query: 'timberMarks.appraisals',
           params: { timberMark: 'timberMark' },
+          // Legacy P481 First/Previous/Next/Last: open an appraisal to see its species, cruise volumes and rates.
+          rowLink: { screen: 'timber-mark', params: { timberMark: 'timberMark', appEffectiveDate: 'appEffectiveDate' } },
           columns: [
             { key: 'appEffectiveDate', header: 'Effective', format: 'date' },
             { key: 'appExpiryDate', header: 'Expiry', format: 'date' },

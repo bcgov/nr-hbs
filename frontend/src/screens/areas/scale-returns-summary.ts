@@ -92,12 +92,11 @@ const SEARCH_CRITERIA: FieldDef[] = [
   { name: 'status', label: 'Version Status', codeList: 'codes.versionStates', group: 'General Criteria' },
   { name: 'generated', label: 'Generated Summary', type: 'select', options: YES_NO_ALL, group: 'General Criteria' },
   { name: 'category', label: 'Return Category', codeList: 'codes.summaryReturns.categories', group: 'General Criteria' },
-  { name: 'errorCode', label: 'Error Code', upper: true, maxLength: 6, group: 'General Criteria' },
+  { name: 'errorCode', label: 'Error Code', codeList: 'codes.editErrorMessages', group: 'General Criteria' },
   {
     name: 'excludeErrorCode',
     label: 'Invert Selection (i.e. all errors except that specified)',
-    upper: true,
-    maxLength: 6,
+    codeList: 'codes.editErrorMessages',
     helperText: 'Error code to exclude',
     group: 'General Criteria',
   },
@@ -328,9 +327,12 @@ export const screens: ScreenDef[] = [
       { key: 'scaleDate', header: 'Scale Date', format: 'date' },
       { key: 'timberMark', header: 'Timber Mark' },
       { key: 'generated', header: 'Generated Summary', format: 'yesno' },
-      { key: 'withinLimit', header: 'Available', format: 'yesno' },
+      { key: 'withinLimit', header: 'Available Online', format: 'yesno' },
     ],
     rowLink: TO_DETAIL,
+    notes:
+      'Available Online is No for a return whose active version has a scale date before January 1 of seven years ago: ' +
+      'it is listed, but its details can no longer be viewed online.',
   },
 
   // ── P052 / P102 / P152 view (+ P055/P056/P105/P106/P107/P155/P156 sub-pages) ──
@@ -451,7 +453,7 @@ export const screens: ScreenDef[] = [
             { key: 'issueDate', header: 'Issue Date', format: 'date' },
             { key: 'volume', header: 'Volume', format: 'volume' },
             { key: 'value', header: 'Value', format: 'money' },
-            { key: 'weight', header: 'Weight', format: 'number' },
+            { key: 'weight', header: 'Sample Weight', format: 'number' },
           ],
         },
       },

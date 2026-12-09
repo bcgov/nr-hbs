@@ -4,7 +4,11 @@ import ca.bc.gov.nrs.hbs.api.exception.ReportGenerationException;
 import ca.bc.gov.nrs.hbs.api.exception.ReportNotFoundException;
 import ca.bc.gov.nrs.hbs.api.struct.v1.report.HbsReportFormat;
 import ca.bc.gov.nrs.hbs.api.struct.v1.report.HbsReportRequestDto;
+import ca.bc.gov.nrs.hbs.api.query.FileTypeGroups;
 import ca.bc.gov.nrs.hbs.api.util.RequestUtil;
+import ca.bc.gov.nrs.hbs.api.workflow.Audit;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
@@ -17,6 +21,10 @@ import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.HashMap;
+import java.util.Locale;
+import java.util.ArrayList;
+import java.util.TimeZone;
+import java.util.function.Function;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,9 +32,11 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.sql.DataSource;
 import net.sf.jasperreports.engine.JRException;
+import net.sf.jasperreports.engine.JRParameter;
 import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperExportManager;
 import net.sf.jasperreports.engine.JasperFillManager;
+import net.sf.jasperreports.engine.data.JRMapCollectionDataSource;
 import net.sf.jasperreports.engine.JasperPrint;
 import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.export.JRCsvExporter;
@@ -81,6 +91,8 @@ public class HbsReportService {
    */
   private static final java.util.regex.Pattern SAFE_PROMPT =
       java.util.regex.Pattern.compile("[A-Za-z0-9 _.,/:%*()&#+-]{0,200}");
+  private static final java.util.regex.Pattern USER_ID =
+      java.util.regex.Pattern.compile("(([A-Z0-9]{1,20}\\\\)?[A-Z0-9._-]{1,60})?");
   /** Reports whose procs parse dates as 'YYYY-Mon-DD' instead of ISO (HBS3R829: FB_EXPIRING_BEFORE). */
   private static final java.util.Set<String> MON_DATE_REPORTS =
       java.util.Set.of("HBS3R972", "HBS3R973", "HBS3R974", "HBS3R979", "HBS3R829");
@@ -90,6 +102,9 @@ public class HbsReportService {
   private final DataSource dataSource;
   private final ObjectMapper objectMapper;
   private final Path workDir;
+  /** Feeds reports whose rows come from a screen query rather than their proc ({@link FinalBillStatusRows}). */
+  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  private ca.bc.gov.nrs.hbs.api.query.QueryService queryService;
   private final Map<String, HbsReportDefinition> catalog = new LinkedHashMap<>();
   private final ConcurrentHashMap<String, JasperReport> compiledCache = new ConcurrentHashMap<>();
 
@@ -124,11 +139,25 @@ public class HbsReportService {
     HbsReportDefinition def = definition(reportId);
     HbsReportFormat format = HbsReportFormat.fromNullable(request.format());
     JasperReport jasperReport = compiledCache.computeIfAbsent(def.id(), id -> compile(def));
-    Map<String, Object> params = buildParameters(def, request.parameters());
+    // One legacy report job number (WebADE getNextJobNumber → REPORT_JOB_NUMBER_SEQ) for the
+    // report's "Request No:" and its HBS_REPORT_LOG entry.
+    String jobNumber = nextJobNumber();
+    NamedParameterJdbcTemplate jdbc = new NamedParameterJdbcTemplate(dataSource);
+    Map<String, Object> params = buildParameters(def, request.parameters(), jobNumber,
+        group -> FileTypeGroups.codes(jdbc, group));
     coerce(jasperReport, params);
 
     try (Connection connection = dataSource.getConnection()) {
-      JasperPrint print = JasperFillManager.fillReport(jasperReport, params, connection);
+      JasperPrint print;
+      if (FinalBillStatusRows.applies(def.id(), request.parameters()) && queryService != null) {
+        List<Map<String, ?>> rows = new ArrayList<>();
+        queryService.list(FinalBillStatusRows.QUERY, FinalBillStatusRows.criteria(request.parameters()))
+            .forEach(r -> rows.add(FinalBillStatusRows.fields(r)));
+        params.put(JRParameter.REPORT_CONNECTION, connection);
+        print = JasperFillManager.fillReport(jasperReport, params, new JRMapCollectionDataSource(rows));
+      } else {
+        print = JasperFillManager.fillReport(jasperReport, params, connection);
+      }
       byte[] body = switch (format) {
         case PDF -> JasperExportManager.exportReportToPdf(print);
         case CSV -> exportToCsv(print);
@@ -136,7 +165,7 @@ public class HbsReportService {
       if (body == null || body.length == 0) {
         throw new ReportGenerationException("Empty " + format.name() + " produced for report " + reportId);
       }
-      return new HbsReportResult(body, def.filename(format.getExtension()), format.getMediaType());
+      return new HbsReportResult(body, def.filename(format.getExtension()), format.getMediaType(), jobNumber);
     } catch (JRException ex) {
       LOG.error("Jasper fill/export failed for [{}]", reportId, ex);
       throw new ReportGenerationException("Failed to generate report " + reportId, ex);
@@ -146,7 +175,34 @@ public class HbsReportService {
     }
   }
 
-  Map<String, Object> buildParameters(HbsReportDefinition def, Map<String, String> supplied) {
+  /** The next legacy report job number: a plain sequence integer, as legacy printed it. */
+  private String nextJobNumber() {
+    try {
+      Long n = new JdbcTemplate(dataSource).queryForObject("SELECT report_job_number_seq.NEXTVAL FROM dual", Long.class);
+      return String.valueOf(n);
+    } catch (RuntimeException ex) {
+      // Never fail a report over its request number.
+      LOG.warn("REPORT_JOB_NUMBER_SEQ unavailable, using a time-based request number: {}", ex.getMessage());
+      return Long.toString(System.currentTimeMillis());
+    }
+  }
+
+  /**
+   * A report's job-number prompt. Legacy passed the job number to every one of these names
+   * (ReportingFactory2, P401Action, P403Action), not only those ending in _JOBNO.
+   */
+  static boolean isJobNumber(String upper) {
+    return upper.endsWith("_JOBNO") || upper.endsWith("_JOB_NO") || upper.endsWith("_JOBNUM")
+        || upper.endsWith("_JOB") || upper.equals("PARAMJOBNO") || upper.equals("PJOBNO");
+  }
+
+  /** A file-type prompt (INVSMRY_FILETYPE1, RB_FILE_TYPE1 …): a legacy group expands to its codes. */
+  private static boolean isFileType(String upper) {
+    return upper.contains("FILETYPE") || upper.contains("FILE_TYPE");
+  }
+
+  Map<String, Object> buildParameters(HbsReportDefinition def, Map<String, String> supplied, String jobNumber,
+      Function<String, List<String>> fileTypeCodes) {
     Map<String, Object> params = new HashMap<>();
     Map<String, String> in = supplied == null ? Map.of() : supplied;
     for (String name : def.parameters()) {
@@ -155,27 +211,36 @@ public class HbsReportService {
         params.put(name, RequestUtil.getLegacyUserType());
       } else if (upper.endsWith("_USERCLILOC")) {
         params.put(name, RequestUtil.isMinistryUser() ? "" : RequestUtil.getCurrentClientNumber());
+      } else if (ChangeLogPrompts.isUserIdCriterion(def.id(), name)) {
+        params.put(name, userIdCriterion(name, in.getOrDefault(name, "")));
       } else if (upper.endsWith("_USERID") || upper.endsWith("_USER_ID") || upper.equals("USERID")) {
         // Several procs (anomalies, late submissions, final bills) only apply
         // their client / data-domain restriction when a user id is passed.
         params.put(name, RequestUtil.getCurrentAuditUserId().toUpperCase());
-      } else if (upper.endsWith("_JOBNO")) {
-        params.put(name, Long.toString(System.currentTimeMillis()));
+      } else if (isJobNumber(upper)) {
+        params.put(name, jobNumber);
       } else if (upper.endsWith("_SELECTCOUNT")) {
         params.put(name, in.getOrDefault(name, DEFAULT_SELECT_COUNT));
       } else {
-        params.put(name, safePrompt(def, name, in.getOrDefault(name, "")));
+        String value = safePrompt(def, name, in.getOrDefault(name, ""));
+        params.put(name, isFileType(upper) && FileTypeGroups.isGroup(value)
+            ? String.join(",", fileTypeCodes.apply(value)) : value);
       }
     }
     HarvestHistoryPrompts.apply(def.id(), params, Map.of(HarvestHistoryPrompts.LICENCES,
         safePrompt(def, HarvestHistoryPrompts.LICENCES, in.getOrDefault(HarvestHistoryPrompts.LICENCES, ""))));
     StatementTransmissionPrompts.apply(def.id(), params, in.get(StatementTransmissionPrompts.RECENT));
+    ChangeLogPrompts.apply(def.id(), params);
     Map<String, String> prompts = new HashMap<>();
     params.forEach((k, v) -> prompts.put(k, v instanceof String str ? str : null));
     ReportPromptRules.check(def.id(), prompts);
     ReportPromptRules.quoteLists(def.id(), params);
     Path dir = workDir.resolve(def.id());
     params.put("SUBREPORT_DIR", dir.toAbsolutePath() + "/");
+    // Run date / time print in Pacific time whatever the container's TZ, with legacy's
+    // English month abbreviations ("2026-Dec-08", not en-CA "Dec.").
+    params.put(JRParameter.REPORT_TIME_ZONE, TimeZone.getTimeZone(Audit.ZONE));
+    params.put(JRParameter.REPORT_LOCALE, Locale.US);
     params.put("SUBREPORT_EXT", ".jasper");
     return params;
   }
@@ -205,6 +270,15 @@ public class HbsReportService {
         throw new IllegalArgumentException("Report prompt '" + p.getName() + "' must be a number", ex);
       }
     }
+  }
+
+  /** A typed user id ({@code IDIR\JSMITH}): the one prompt that may hold a backslash. */
+  static String userIdCriterion(String name, String raw) {
+    String value = raw == null ? "" : raw.trim().toUpperCase();
+    if (!USER_ID.matcher(value).matches()) {
+      throw new IllegalArgumentException("Report prompt '" + name + "' is not a user id such as IDIR\\JSMITH");
+    }
+    return value;
   }
 
   static String safePrompt(HbsReportDefinition def, String name, String raw) {

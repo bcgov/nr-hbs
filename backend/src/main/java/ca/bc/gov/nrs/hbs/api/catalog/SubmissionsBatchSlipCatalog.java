@@ -90,7 +90,8 @@ public class SubmissionsBatchSlipCatalog implements QueryCatalog {
         QueryDefinition.builder("codes.submissions.regions")
             .legacy("P280")
             .capability(Capability.ANY_USER)
-            .sql("SELECT TO_CHAR(org_unit_no) AS code, org_unit_code || ' - ' || org_unit_name AS description"
+            .sql("SELECT TO_CHAR(org_unit_no) AS code, org_unit_code || ' - ' || org_unit_name AS description,"
+                + " org_unit_code || ' - ' || org_unit_name AS label"
                 + " FROM org_unit WHERE org_level_code = 'R'"
                 + " AND SYSDATE BETWEEN effective_date AND expiry_date")
             .orderBy("org_unit_name")

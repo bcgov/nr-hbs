@@ -9,11 +9,8 @@ import { SAMPLING_YEAR_OPTIONS } from '@/screens/years';
  *
  * Backend: catalog/DetailReturnsCatalog.java (detailReturns.search, codes.detailReturns.*)
  * and catalog/DetailReturnsViewCatalog.java (detailReturns.version and child lists).
- * Data entry and the workflow buttons (Save / Release / Hold / Re-Edit / Discard /
- * Cancel / Replace / Approve / Reject / Clear Digital Signature Failure / bulk
- * requests) are not single table-API proc calls in the legacy app — they are
- * DetailManagerBean / WorkflowManagerBean logic — so they are not offered here;
- * see docs/areas/detail-returns.md.
+ * Data entry and bulk requests (P560A) are bespoke pages (pages/detail/); the
+ * workflow buttons are WorkflowCommand beans. See docs/areas/detail-returns.md.
  */
 
 const RETURN_TYPES: Option[] = [
@@ -278,14 +275,22 @@ const WORKBENCH_SCOPE: FieldDef = {
 /** P046 — Search for Detail Scale Data. */
 const GENERAL_CRITERIA: FieldDef[] = [
   { name: 'returnType', label: 'Return Type', type: 'radio', required: true, options: RETURN_TYPES, defaultValue: 'W', group: 'General Criteria' },
-  { name: 'status', label: 'Version Status', type: 'select', options: VERSION_STATUSES, group: 'General Criteria' },
+  // Legacy check boxes, all ticked by default (P046Form); Home links pass one status (?status=ERR).
+  {
+    name: 'status',
+    label: 'Version Status',
+    type: 'checkboxes',
+    options: VERSION_STATUSES,
+    defaultValue: VERSION_STATUSES.map((o) => o.value).join(','),
+    span: 4,
+    group: 'General Criteria',
+  },
   { name: 'eventType', label: 'Event Type', type: 'select', codeList: 'codes.detailReturns.eventTypes', group: 'General Criteria' },
-  { name: 'errorCode', label: 'Error Code', maxLength: 6, upper: true, group: 'General Criteria' },
+  { name: 'errorCode', label: 'Error Code', codeList: 'codes.editErrorMessages', group: 'General Criteria' },
   {
     name: 'notErrorCode',
-    label: 'Error Code - Invert Selection',
-    maxLength: 6,
-    upper: true,
+    label: 'Invert Selection',
+    codeList: 'codes.editErrorMessages',
     helperText: 'All errors except that specified.',
     group: 'General Criteria',
   },
@@ -482,9 +487,10 @@ export const screens: ScreenDef[] = [
     rowLink: TO_RETURN,
     reports: [...LIST_REPORTS, ...DELIVERY_REPORTS],
     createLink: { screen: 'detail-entry', params: {}, label: 'Add Detail Scale Data', capability: 'DETAIL_RETURN_EDIT' },
+    // P551's "Request Bulk Action" (P560A): the bespoke bulk page.
+    headerLinks: [{ screen: 'detail-bulk', params: {}, label: 'Request Bulk Action', capability: 'DETAIL_RETURN_BULK' }],
     notes:
-      'Only active versions will be returned unless "Only active versions" is No. Returns older than seven years are not available online. ' +
-      'Bulk requests (P560A): Scale Returns › Bulk Request for Detail Scale Returns (/scale-returns/detail-bulk).',
+      'Only active versions will be returned unless "Only active versions" is No. Returns older than seven years are not available online.',
   },
   {
     kind: 'search',
@@ -612,20 +618,22 @@ export const screens: ScreenDef[] = [
       label: 'Edit / Log Details',
       capability: 'DETAIL_RETURN_EDIT',
     },
+    // The whole version, plus what the return is for, sits above the tabs.
+    tombstone: [
+      { key: 'ddn', label: 'Detail Document Number' },
+      { key: 'docTypeDesc', label: 'Type' },
+      { key: 'version', label: 'Version Number' },
+      { key: 'statusDesc', label: 'Status', format: 'status' },
+      { key: 'returnStateDesc', label: 'State' },
+      { key: 'activeInd', label: 'Active Version', format: 'yesno' },
+      { key: 'eventTypeDesc', label: 'Event Type' },
+      { key: 'receivedTimestamp', label: 'Received', format: 'datetime' },
+      { key: 'timberMark', label: 'Timber Mark' },
+      { key: 'scaleSiteDisplay', label: 'Scale Site' },
+      { key: 'scaleDate', label: 'Scale Date', format: 'datetime' },
+      { key: 'weighSlipNumber', label: 'Weigh Slip' },
+    ],
     sections: [
-      {
-        title: 'Version Information',
-        fields: [
-          { key: 'ddn', label: 'Detail Document Number' },
-          { key: 'docTypeDesc', label: 'Type' },
-          { key: 'returnStateDesc', label: 'State' },
-          { key: 'version', label: 'Version Number' },
-          { key: 'statusDesc', label: 'Status' },
-          { key: 'activeInd', label: 'Active Version', format: 'yesno' },
-          { key: 'eventTypeDesc', label: 'Event Type' },
-          { key: 'receivedTimestamp', label: 'Received', format: 'datetime' },
-        ],
-      },
       {
         title: 'Scale Return',
         fields: [
@@ -651,7 +659,6 @@ export const screens: ScreenDef[] = [
           { key: 'beachcombInd', label: 'Beachcomb', format: 'yesno' },
           { key: 'parcelIdentifier', label: 'Parcel ID' },
           { key: 'parcelCount', label: 'Parcel Count' },
-          { key: 'hashTotal', label: 'Hash Total' },
           { key: 'signingDateTime', label: 'Signing Date', format: 'datetime' },
           { key: 'versionComment', label: 'Comment' },
         ],
@@ -743,37 +750,40 @@ export const screens: ScreenDef[] = [
         },
       },
       {
-        title: 'Transaction History',
-        table: {
-          query: 'detailReturns.transactions',
-          params: { ddn: 'ddn', version: 'version' },
-          columns: [
-            { key: 'eventSequence', header: 'Sequence Number' },
-            { key: 'debitCreditType', header: 'Sign' },
-            { key: 'txnTypeDesc', header: 'Type' },
-            { key: 'dateSummarized', header: 'Date Summarized', format: 'date' },
-            { key: 'sdn', header: 'Summary Document Number' },
-            { key: 'dateIssued', header: 'Date Issued', format: 'date' },
-            { key: 'volume', header: 'Volume', format: 'volume' },
-            { key: 'value', header: 'Value', format: 'money' },
-          ],
-        },
-      },
-      {
-        title: 'Version History',
-        table: {
-          query: 'detailReturns.versions',
-          params: { ddn: 'ddn' },
-          columns: [
-            { key: 'version', header: 'Version Number' },
-            { key: 'statusDesc', header: 'Status' },
-            { key: 'activeInd', header: 'Active', format: 'yesno' },
-            { key: 'eventTypeDesc', header: 'Event Type' },
-            { key: 'entryUserid', header: 'Entered By' },
-            { key: 'entryTimestamp', header: 'Entered', format: 'datetime' },
-          ],
-          rowLink: { screen: 'detail-return', params: { ddn: 'ddn', version: 'version' } },
-        },
+        title: 'History',
+        // One printout of both tables, every row (the tab shows ten at a time).
+        print: true,
+        tables: [
+          {
+            title: 'Transaction History',
+            query: 'detailReturns.transactions',
+            params: { ddn: 'ddn', version: 'version' },
+            columns: [
+              { key: 'eventSequence', header: 'Sequence Number' },
+              { key: 'debitCreditType', header: 'Sign' },
+              { key: 'txnTypeDesc', header: 'Type' },
+              { key: 'dateSummarized', header: 'Date Summarized', format: 'date' },
+              { key: 'sdn', header: 'Summary Document Number' },
+              { key: 'dateIssued', header: 'Date Issued', format: 'date' },
+              { key: 'volume', header: 'Volume', format: 'volume' },
+              { key: 'value', header: 'Value', format: 'money' },
+            ],
+          },
+          {
+            title: 'Version History',
+            query: 'detailReturns.versions',
+            params: { ddn: 'ddn' },
+            columns: [
+              { key: 'version', header: 'Version Number' },
+              { key: 'statusDesc', header: 'Status' },
+              { key: 'activeInd', header: 'Active', format: 'yesno' },
+              { key: 'eventTypeDesc', header: 'Event Type' },
+              { key: 'entryUserid', header: 'Entered By' },
+              { key: 'entryTimestamp', header: 'Entered', format: 'datetime' },
+            ],
+            rowLink: { screen: 'detail-return', params: { ddn: 'ddn', version: 'version' } },
+          },
+        ],
       },
     ],
     // Each proc reads only its own document type's table; the others print an empty template.

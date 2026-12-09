@@ -108,14 +108,6 @@ const EXTRA_LEAVES: Partial<Record<ScreenArea, MenuLeaf[]>> = {
       icon: DocumentImport,
       capability: 'XML_SUBMIT',
     },
-    {
-      // P002 "HBS Public Key" (legacy DownloadPublicKeyServlet).
-      id: 'hbs-public-key',
-      label: 'Download HBS Public Key',
-      path: '/scale-returns/public-key',
-      icon: Password,
-      capability: 'ANY_USER',
-    },
   ],
   profiles: [
     {

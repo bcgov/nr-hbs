@@ -3,6 +3,7 @@ package ca.bc.gov.nrs.hbs.api.catalog;
 import ca.bc.gov.nrs.hbs.api.query.Capability;
 import ca.bc.gov.nrs.hbs.api.query.QueryCatalog;
 import ca.bc.gov.nrs.hbs.api.query.QueryDefinition;
+import ca.bc.gov.nrs.hbs.api.query.FileTypeGroups;
 import ca.bc.gov.nrs.hbs.api.query.QueryFilter;
 import ca.bc.gov.nrs.hbs.api.query.QueryFilter.Type;
 import org.springframework.stereotype.Component;
@@ -35,6 +36,8 @@ public class QueriesCatalog implements QueryCatalog {
   static final String RETRIEVABLE =
       "d.hbs_file_id IS NOT NULL AND d.issue_date >= GREATEST(ADD_MONTHS(TRUNC(SYSDATE), -84), DATE '2003-11-01')";
 
+  // Weight-scale invoices: Total Weight is the version's daily load weights (as its Summary
+  // Return shows), negative on a cancellation like the invoice's volume and value.
   private static final String ISSUED_DOCS = """
       SELECT d.statement_number, d.document_type, d.issue_date, d.txn_type, d.hbs_txn_type_code,
              d.scale_site, d.scale_date, d.population_number, d.stratum_number, d.sampling_year,
@@ -79,7 +82,12 @@ public class QueriesCatalog implements QueryCatalog {
                  wss.population_number, wss.stratum_number, wss.sampling_year, wss.timber_mark,
                  hws.client_number_send_to, hws.client_locn_code_send_to,
                  hws.client_number_copy_to, hws.client_locn_code_copy_to,
-                 hws.total_volume, hws.total_value, CAST(NULL AS NUMBER), hws.hbs_file_id,
+                 hws.total_volume, hws.total_value,
+                 (SELECT CASE WHEN wsst.hbs_txn_type_code = 'CAN' THEN -SUM(dls.weight) ELSE SUM(dls.weight) END
+                    FROM weight_scl_daily_load_summary dls
+                   WHERE dls.document_control_number = wss.document_control_number
+                     AND dls.version = wss.version),
+                 hws.hbs_file_id,
                  wss.document_control_number, wss.version, 'W',
                  ss.org_unit_no, sou.rollup_region_no, tm.forest_district, hou.rollup_region_no
             FROM hbs_ws_statement hws
@@ -117,19 +125,25 @@ public class QueriesCatalog implements QueryCatalog {
                  rths.population_number, rths.stratum_number, rths.sampling_year, CAST(NULL AS VARCHAR2(6)),
                  hrts.client_number_send_to, hrts.client_locn_code_send_to,
                  hrts.client_number_copy_to, hrts.client_locn_code_copy_to,
-                 CAST(NULL AS NUMBER), CAST(NULL AS NUMBER), CAST(NULL AS NUMBER), hrts.hbs_file_id,
+                 NVL(rths.sample_volume, 0), CAST(NULL AS NUMBER),
+                 DECODE(NVL(rths.ratio, 0), 0, 0, ROUND(rths.sample_volume / rths.ratio)), hrts.hbs_file_id,
                  CAST(NULL AS NUMBER), CAST(NULL AS NUMBER), CAST(NULL AS VARCHAR2(1)),
                  CAST(NULL AS NUMBER), CAST(NULL AS NUMBER), CAST(NULL AS NUMBER), CAST(NULL AS NUMBER)
             FROM hbs_ratio_statement hrts
-            JOIN (SELECT r.statement_number, h.population_number, h.sampling_year, h.stratum_number
+            JOIN (SELECT r.statement_number, h.population_number, h.sampling_year, h.stratum_number,
+                         SUM(h.ratio) AS ratio, SUM(h.sample_volume) AS sample_volume
                     FROM hbs_ratio_statement r
                     JOIN ratio_history h ON h.statement_number = r.statement_number
                    WHERE r.ratio_type_code = 'S'
+                   GROUP BY r.statement_number, h.population_number, h.sampling_year, h.stratum_number
                   UNION
-                  SELECT r.statement_number, sp.population_number, sp.sampling_year, s.stratum_number
+                  SELECT r.statement_number, sp.population_number, sp.sampling_year, s.stratum_number,
+                         SUM(c.default_ratio), 0
                     FROM hbs_ratio_statement r
                     JOIN stratum_plan s ON s.stratum_plan_id = r.stratum_plan_id
-                    JOIN sample_plan sp ON sp.plan_id = s.plan_id) rths
+                    JOIN sample_plan sp ON sp.plan_id = s.plan_id
+                    LEFT JOIN stratum_plan_composition c ON c.stratum_plan_id = r.stratum_plan_id
+                   GROUP BY r.statement_number, sp.population_number, sp.sampling_year, s.stratum_number) rths
               ON rths.statement_number = hrts.statement_number
         ) d
        WHERE 1=1""".formatted(RETRIEVABLE);
@@ -300,14 +314,14 @@ public class QueriesCatalog implements QueryCatalog {
             .filter(QueryFilter.date("scaleDateFrom", "AND d.scale_date >= :scaleDateFrom"))
             .filter(QueryFilter.dateTo("scaleDateTo", "AND d.scale_date < :scaleDateTo"))
             .filter(QueryFilter.number("regionHarvested",
-                "AND (d.harvested_org_unit_no = :regionHarvested OR d.harvested_region_no = :regionHarvested)"))
-            .filter(QueryFilter.of("fileType", "AND d.file_type_code IN (:fileType)", Type.LIST))
+                QueriesReportsCatalog.regionOrArea("regionHarvested", "d.harvested_org_unit_no", "d.harvested_region_no")))
+            .filter(QueryFilter.upper("fileType", FileTypeGroups.filter("d.file_type_code")))
             .filter(QueryFilter.of("mgmtUnitType", "AND d.mgmt_unit_type IN (:mgmtUnitType)", Type.LIST))
             .filter(QueryFilter.upper("mgmtUnitNo", "AND d.mgmt_unit_id = :mgmtUnitNo"))
             .filter(QueryFilter.upper("forestFileId", "AND d.forest_file_id = :forestFileId"))
             .filter(QueryFilter.upper("timberMark", "AND d.timber_mark = :timberMark"))
             .filter(QueryFilter.number("regionScaled",
-                "AND (d.scaled_org_unit_no = :regionScaled OR d.scaled_region_no = :regionScaled)"))
+                QueriesReportsCatalog.regionOrArea("regionScaled", "d.scaled_org_unit_no", "d.scaled_region_no")))
             .filter(QueryFilter.upper("scaleSite", "AND d.scale_site = :scaleSite"))
             .filter(QueryFilter.upper("population", "AND d.population_number = :population"))
             .filter(QueryFilter.upper("stratum", "AND d.stratum_number = :stratum"))

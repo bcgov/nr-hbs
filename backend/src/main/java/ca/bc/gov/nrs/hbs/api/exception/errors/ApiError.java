@@ -33,7 +33,8 @@ public class ApiError implements Serializable {
   /**
    * The Timestamp.
    */
-  @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy hh:mm:ss")
+  // Pacific, 24-hour: "hh" printed 4 pm as 04 with no AM/PM.
+  @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
   private LocalDateTime timestamp;
   /**
    * The Message.
@@ -52,7 +53,7 @@ public class ApiError implements Serializable {
    * Instantiates a new Api error.
    */
   private ApiError() {
-    timestamp = LocalDateTime.now();
+    timestamp = LocalDateTime.now(ca.bc.gov.nrs.hbs.api.workflow.Audit.ZONE);
   }
 
   /**

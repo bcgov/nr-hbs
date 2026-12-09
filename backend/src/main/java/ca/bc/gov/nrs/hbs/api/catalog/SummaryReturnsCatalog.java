@@ -357,17 +357,24 @@ public class SummaryReturnsCatalog implements QueryCatalog {
             .sql("""
                 SELECT x.* FROM (
                   SELECT e.document_control_number, e.version, e.hbs_edit_err_message_code AS error_code,
-                         m.description AS error_desc, m.hbs_edit_err_responsiblty_code AS responsibility,
+                         m.description AS error_desc,
+                         NVL(r.description, m.hbs_edit_err_responsiblty_code) AS responsibility,
                          e.error_timestamp
-                    FROM (SELECT document_control_number, version, hbs_edit_err_message_code, error_timestamp
+                    FROM (SELECT document_control_number, version, hbs_edit_err_message_code,
+                                 hbs_edit_err_category_code, error_timestamp
                             FROM piece_scl_version_error
                           UNION ALL
-                          SELECT document_control_number, version, hbs_edit_err_message_code, error_timestamp
+                          SELECT document_control_number, version, hbs_edit_err_message_code,
+                                 hbs_edit_err_category_code, error_timestamp
                             FROM weight_scl_version_error
                           UNION ALL
-                          SELECT document_control_number, version, hbs_edit_err_message_code, error_timestamp
+                          SELECT document_control_number, version, hbs_edit_err_message_code,
+                                 hbs_edit_err_category_code, error_timestamp
                             FROM sample_scl_version_error) e
                     LEFT JOIN hbs_edit_err_message_code m ON m.hbs_edit_err_message_code = e.hbs_edit_err_message_code
+                     AND m.hbs_edit_err_category_code = e.hbs_edit_err_category_code
+                    LEFT JOIN hbs_edit_err_responsiblty_code r
+                      ON r.hbs_edit_err_responsiblty_code = m.hbs_edit_err_responsiblty_code
                 ) x WHERE 1=1""")
             .filter(QueryFilter.required("documentControlNumber", "AND x.document_control_number = :documentControlNumber", Type.NUMBER))
             .filter(QueryFilter.required("version", "AND x.version = :version", Type.NUMBER))
@@ -377,6 +384,7 @@ public class SummaryReturnsCatalog implements QueryCatalog {
             .build(),
 
         // ── Transactions table (transactionsList.jsp / SummaryScaleTransactionsTag) ──
+        // weight: the sample return's net weight (sample returns only), negated on a cancel (CAN) as P152 showed it.
         QueryDefinition.builder("summaryReturns.transactions")
             .legacy("P052/P102/P152 transactions")
             .capability(Capability.SCALE_RETURNS_VIEW)
@@ -422,7 +430,7 @@ public class SummaryReturnsCatalog implements QueryCatalog {
                          (SELECT SUM(sg.volume) FROM sample_segregation sg
                            WHERE sg.document_control_number = t.document_control_number AND sg.version = t.version),
                          NULL,
-                         sss.net_weight
+                         CASE WHEN t.hbs_txn_type_code = 'CAN' THEN -sss.net_weight ELSE sss.net_weight END
                     FROM sample_scl_smry_txn t
                     JOIN sample_scale_summary sss ON sss.document_control_number = t.document_control_number
                          AND sss.version = t.version

@@ -38,9 +38,13 @@ public class ReportLogWriter {
   }
 
   public void record(String reportId, HbsReportFormat format) {
+    record(reportId, format, null);
+  }
+
+  /** Logs a report run; {@code jobNumber} is the "Request No:" printed on it (legacy logged the same). */
+  public void record(String reportId, HbsReportFormat format, String jobNumber) {
     try {
       String client = RequestUtil.isMinistryUser() ? null : RequestUtil.getCurrentClientNumber();
-      long jobNumber = System.currentTimeMillis();
       api.call("HBS_CREATE_REPORT_LOG", ProcArgs.of()
           .put("i_request_id", api.nextId("HBS_REPORT_LOG_SEQ"))
           .put("i_user_id", audit.user())
@@ -52,7 +56,7 @@ public class ReportLogWriter {
           .put("i_client_number", client == null || client.isBlank() ? null : client)
           .put("i_client_locn_code", null)
           .put("i_request_url", reportId)
-          .put("i_report_url", "Job Number: " + jobNumber));
+          .put("i_report_url", "Job Number: " + (jobNumber == null ? "" : jobNumber)));
     } catch (RuntimeException ex) {
       LOG.warn("Report {} ran but its HBS_REPORT_LOG entry could not be written: {}", reportId, ex.getMessage());
     }
