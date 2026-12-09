@@ -26,6 +26,14 @@ class ReportLogWriterTest {
   }
 
   @Test
+  void logsTheRequestNumberPrintedOnTheReport() {
+    RecordingTableApi api = new RecordingTableApi();
+    new ReportLogWriter(api, new FixedAudit(LocalDateTime.of(2026, 10, 21, 9, 30)))
+        .record("HBS3R431", HbsReportFormat.PDF, "433535");
+    assertThat(api.calls.get(0).arg("i_report_url")).isEqualTo("Job Number: 433535");
+  }
+
+  @Test
   void aFailedWriteDoesNotFailTheReport() {
     RecordingTableApi api = new RecordingTableApi();
     api.answer("HBS_CREATE_REPORT_LOG", c -> {

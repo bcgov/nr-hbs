@@ -123,7 +123,7 @@ export const screens: ScreenDef[] = [
     title: 'Search for Detail Scale Transmissions',
     navLabel: 'Detail Scale Transmissions: XML',
     description: 'List of Received Detail Scale Transmissions (XML).',
-    capability: 'SCALE_RETURNS_VIEW',
+    capability: 'XML_SUBMIT',
     query: 'submissions.transmissions',
     autoSearch: true,
     notes:
@@ -170,7 +170,7 @@ export const screens: ScreenDef[] = [
     legacy: 'P032',
     area: 'scale-returns',
     title: 'Received Transmission (XML)',
-    capability: 'SCALE_RETURNS_VIEW',
+    capability: 'XML_SUBMIT',
     nav: false,
     query: 'submissions.transmission',
     keys: ['transmissionId'],

@@ -18,7 +18,6 @@ import HomePage from './pages/HomePage';
 import StumpageRatePage from './pages/StumpageRatePage';
 import SubmitScaleDataPage from './pages/SubmitScaleDataPage';
 import ScalerKeyRequestPage from './pages/ScalerKeyRequestPage';
-import PublicKeyPage from './pages/PublicKeyPage';
 import SummaryReturnGridPage from './pages/SummaryReturnGridPage';
 import DetailEntryPage from './pages/detail/DetailEntryPage';
 import DetailBulkPage from './pages/detail/DetailBulkPage';
@@ -122,7 +121,6 @@ export default function App() {
 
           {/* Bespoke pages (custom interaction beyond search/detail/form). */}
           <Route path="/scale-returns/submit" element={withLayout(<SubmitScaleDataPage />)} />
-          <Route path="/scale-returns/public-key" element={withLayout(<PublicKeyPage />)} />
           <Route path="/profiles/scaler-key-request" element={withLayout(<ScalerKeyRequestPage />)} />
 
           {/* Legacy StatementDelivery links: the statement e-mails (legacy batch

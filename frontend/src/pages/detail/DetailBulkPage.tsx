@@ -105,7 +105,7 @@ const DetailBulkPage: FC = () => {
   const [confirm, setConfirm] = useState(false);
   const [searching, setSearching] = useState(false);
 
-  if (!can(user, 'DETAIL_RETURN_EDIT') && !can(user, 'DETAIL_RETURN_APPROVE')) return <ForbiddenPage />;
+  if (!can(user, 'DETAIL_RETURN_BULK')) return <ForbiddenPage />;
   const chosen = ACTIONS.find((a) => a.value === action)!;
 
   const search = async () => {

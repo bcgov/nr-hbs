@@ -93,8 +93,8 @@ Scale Returns,Detail Scale Return Status,,/scale-returns/detail-workbench,search
 Scale Returns,Error Categories,,/scale-returns/detail-error-categories,searchErrorCategory (Home) / P551 / P701,search,R,,,,,,,,,,,,,,,,,R,,,,,,,R,,,
 Scale Returns,View a Detail Scale Return,,/scale-returns/detail-return,P552 / P602 / P652 / P752 / P702 / P556 / P656 / P756,detail,R,,,,,,,UD,,U,UD,,U,UD,,,,R,,UD,UD,,,,R,,,
 Scale Returns,Log Defects,,/scale-returns/detail-log-defects,P557 / P657,detail,R,,,,,,,,,,,,,,,,,R,,,,,,,R,,,
-Scale Returns,Search for Detail Scale Transmissions,Detail Scale Transmissions: XML,/scale-returns/xml-transmissions,P041/P032,search,R,,,,,,,,,,,,,,,,,R,,,,,,,R,,,
-Scale Returns,Received Transmission (XML),,/scale-returns/xml-transmission-detail,P032,detail,R,,,,,,,,,,,,,,,,,R,,,,,,,R,,,
+Scale Returns,Search for Detail Scale Transmissions,Detail Scale Transmissions: XML,/scale-returns/xml-transmissions,P041/P032,search,,,,,,,,R,,,R,,,R,,,,,,R,R,,,,,,R,R
+Scale Returns,Received Transmission (XML),,/scale-returns/xml-transmission-detail,P032,detail,,,,,,,,R,,,R,,,R,,,,,,R,R,,,,,,R,R
 Scale Returns,Search for Submitted Detail Batches,Submitted Batches: Detail,/scale-returns/detail-batches,P024/P027,search,R,,,,,,,,,,,,,,,,,R,,,,,,,R,,,
 Scale Returns,Submitted Detail Scale Data Batch (XML),,/scale-returns/detail-batch,P027,detail,R,,,,,,,,,,,,,,,,,R,,,,,,,R,,,
 Scale Returns,Search for Batch Slip,,/scale-returns/batch-slips,P281/P282,search,R,,,,,W,,W,W,W,W,,,,,,,,,,,,,,,,,
@@ -126,7 +126,7 @@ Home,"Home (work queues, quick links)",,/home,home.jsp,bespoke,R,,,,,,,,,,,,,,,,
 Scale Returns,Submit File of Detail Returns,,/scale-returns/submit,P565,bespoke,,,,,,,,W,,,W,,,W,,,,,,W,W,,,,,,W,W
 Scale Returns,Download HBS Public Key,,/scale-returns/public-key,P567,bespoke,R,,,,,,,,,,,,,,,,,R,,,,,,,R,,,
 Scale Returns,Detail Return entry / view,,/scale-returns/detail-entry,"P004, P550–P760",bespoke,R,,,,,,,WUD,,U,WUD,,U,WUD,,,,R,,WUD,WUD,,,,R,,,
-Scale Returns,Detail Returns bulk requests,,/scale-returns/detail-bulk,P560A/P561,bespoke,,,,,,,,RUD,,,RUD,,,RUD,,,,,,RUD,RUD,,,,,,,
+Scale Returns,Detail Returns bulk requests,,/scale-returns/detail-bulk,P560A/P561,bespoke,,,,,,,,,,,RUD,,RUD,,,,,,,RUD,,,,,,,,
 Scale Returns,Summary return segregations / notations / daily loads,,/scale-returns/summary-return-children,P053/P054,bespoke,,,,,,U,U,,,U,U,,,,,,,,,U,U,,,U,,,,U
 Rating,Stumpage Rate,,/rating/stumpage-rate,P230/P231,bespoke,R,,,,,,,,,,,,,,,,,R,,,,,,,,,,
 Profiles,Request a new scaler key,,/profiles/scaler-key-request,P362/P363,bespoke,,,,,,,,,,,W,,,,,,,,,,W,,,,,,,

@@ -96,7 +96,7 @@ public class HbsReportController {
     }
     HbsReportResult result = reportService.generateReport(reportId, checked);
     // PresentationHelper.logReport: the HBS_REPORT_LOG audit row of each report run.
-    reportLog.record(reportService.definition(reportId).id(), checked.format());
+    reportLog.record(reportService.definition(reportId).id(), checked.format(), result.jobNumber());
     ContentDisposition disposition = ContentDisposition.attachment()
         .filename(result.filename(), StandardCharsets.UTF_8)
         .build();

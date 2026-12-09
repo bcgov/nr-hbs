@@ -252,7 +252,7 @@ export const screens: ScreenDef[] = [
       { name: 'returnType', label: 'Return Type', codeList: 'codes.returnTypes', readOnlyOnEdit: true },
       { name: 'effectiveDate', label: 'Effective Date', type: 'date', readOnlyOnEdit: true },
       { name: 'expiryDate', label: 'Expiry Date', type: 'date', required: true },
-      { name: 'clientNumber', label: 'Client Number', readOnlyOnEdit: true },
+      { name: 'clientNumber', label: 'Client Number', type: 'client', readOnlyOnEdit: true },
       { name: 'clientLocnCode', label: 'Location', readOnlyOnEdit: true },
       { name: 'tpsId', label: 'Profile ID', readOnlyOnEdit: true, group: 'Audit' },
       { name: 'submitterType', label: 'Submitter Type', readOnlyOnEdit: true, group: 'Audit' },
@@ -528,7 +528,7 @@ export const screens: ScreenDef[] = [
     loadQuery: 'profiles.markHolders.record',
     keys: ['mhprofId'],
     fields: [
-      { name: 'clientNumber', label: 'Client Number', readOnlyOnEdit: true },
+      { name: 'clientNumber', label: 'Client Number', type: 'client', readOnlyOnEdit: true },
       { name: 'clientLocnCode', label: 'Location', readOnlyOnEdit: true },
       { name: 'returnType', label: 'Return Type', type: 'select', options: MARK_HOLDER_RETURN_TYPES, readOnlyOnEdit: true },
       { name: 'effectiveDate', label: 'Effective Date', type: 'date', readOnlyOnEdit: true },
@@ -623,7 +623,7 @@ export const screens: ScreenDef[] = [
     query: 'profiles.scalers.detail',
     keys: ['licenceNumber'],
     // P361 "Edit Authentication Key" → P362 Submit / P363 (the bespoke key request page, which shows the new
-    // key once); P002 offered "Download HBS Public Key" beside the Scaler Profile link.
+    // key once). P002's "Download HBS Public Key" was removed from the app.
     extraLinks: [
       {
         path: '/profiles/scaler-key-request',
@@ -631,7 +631,6 @@ export const screens: ScreenDef[] = [
         label: 'Edit Authentication Key',
         capability: 'SCALER_PROFILE_EDIT',
       },
-      { path: '/scale-returns/public-key', params: {}, label: 'Download Harvest Billing System Public Key', capability: 'ANY_USER' },
     ],
     sections: [
       {
@@ -755,7 +754,7 @@ export const screens: ScreenDef[] = [
     loadQuery: 'profiles.delivery.record',
     keys: ['dlvprofId'],
     fields: [
-      { name: 'clientNumber', label: 'Client Number', readOnlyOnEdit: true },
+      { name: 'clientNumber', label: 'Client Number', type: 'client', readOnlyOnEdit: true },
       { name: 'clientLocnCode', label: 'Location', readOnlyOnEdit: true },
       { name: 'effectiveDate', label: 'Effective Date', type: 'date', required: true },
       { name: 'expiryDate', label: 'Expiry Date', type: 'date', required: true },

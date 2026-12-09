@@ -78,7 +78,8 @@ public class RatingCatalog implements QueryCatalog {
             .legacy("P210")
             .capability(Capability.ANY_USER)
             .sql("""
-                SELECT TO_CHAR(ou.org_unit_no) AS code, ou.org_unit_code || ' - ' || ou.org_unit_name AS description
+                SELECT TO_CHAR(ou.org_unit_no) AS code, ou.org_unit_code || ' - ' || ou.org_unit_name AS description,
+                       ou.org_unit_code || ' - ' || ou.org_unit_name AS label
                   FROM org_unit ou
                  WHERE ou.org_level_code = 'D'
                    AND SYSDATE BETWEEN ou.effective_date AND ou.expiry_date""")

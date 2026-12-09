@@ -20,7 +20,7 @@ changing returns needs one of the data entry, scaling or correction roles
 | Menu item | Use it to |
 |---|---|
 | **Summary Returns** | Find summary returns by scale type, document control number, version status, error code, dates, site, mark, scaler licence, return number or field deck. Select the document control number to open a return. |
-| **Single Summary Return** | Open one return by summary document number or statement number. |
+| **Single Summary Return** | Open one return by summary document number or statement number. **Available Online** is *No* for a return whose scale date is before January 1 of seven years ago: it is listed, but its details can't be opened. |
 | **Add Summary Return: Piece / Estimates** | Enter a new piece-scale return. Also used for cruise-based billing (return type *AREAEST*) and volume estimate returns (cruise, field, waste, other). |
 | **Add Summary Return: Weight** | Enter a new weight-scale return. |
 | **Add Summary Return: Sample** | Enter a new sample-scale return. |
@@ -34,13 +34,17 @@ status **Incomplete**.
 
 | Menu item | Use it to |
 |---|---|
-| **Detail Returns: A Set of Returns** | Find detail returns by type, version status, event type, error code, dates, site, data domain, population/stratum, mark, cut block or scaler. Print lists or generate PDFs. |
+| **Detail Returns: A Set of Returns** | Find detail returns by type, version status (check boxes, all ticked to start with), event type, error code, dates, site, data domain, population/stratum, mark, cut block or scaler. Print lists or generate PDFs. **Request Bulk Action** opens bulk requests (see below). |
 | **Detail Returns: Returns in Submitted Batches** | Find returns by the batch they arrived in. |
 | **Detail Returns: A Single Return** | Open one return by detail document number, or by site plus weigh slip, return type, scaler licence and return number. |
-| **Detail Scale Transmissions: XML** | See XML files received, their processing step and status. |
-| **Submitted Batches: Detail** | See the batches created from each transmission, and download a list of rejected documents. |
+| **Detail Scale Transmissions: XML** | See XML files received, their processing step and status. Only for roles that submit XML files (see [Who can do what](11-who-can-do-what.md)). |
+| **Submitted Batches: Detail** | See the batches created from each transmission, and download a list of rejected documents. **Print** lists the batches the search found, including its **Input User ID**. |
 | **Submit File of Detail Returns** | Upload an XML file of detail returns. |
-| **Download HBS Public Key** | Download the key scale software uses to encrypt submissions. |
+
+On both the summary and detail return searches, **Error Code** and
+**Invert Selection** are drop-downs. Each entry shows the code and its
+description. Pick a code in **Error Code** to find returns with that error,
+or in **Invert Selection** to find returns without it.
 
 ## Common tasks
 
@@ -64,6 +68,11 @@ Open the return from **Summary Returns**. The tabs show the return's
 **Details**, **Edit Errors**, **Transactions**, **Segregations**,
 **Notations** and, for weight scale, **Daily Load Summaries**.
 
+On **Edit Errors**, **Responsibility** says who must fix each error (for
+example industry or the ministry). On **Transactions**, **Sample Weight** is
+the sample return's net weight; it is negative on a cancel and blank for piece
+and weight returns.
+
 ![A summary scale return (viewed with a view-only role, so no action buttons show)](images/03-summary-return.png)
 
 The buttons you see depend on your roles and the return's state:
@@ -85,13 +94,36 @@ transactions it will create. Confirm to go ahead.
 
 ### Work through a detail return
 
-Open the return from any detail search. Depending on your roles and its
-state you can **Release**, **Re-Edit**, **Hold**, **Cancel**, **Cancel and
-Replace with Changes**, **Replace with / without Changes**, **Discard** or
-**Clear Digital Signature Failure**. Changes that need sign-off show
-**Approve Change** and **Reject Change** to approvers. Use the **Print**
-buttons for a log tally, weigh slip, sample tally, special forest product
-tally or ledger entry.
+Open the return from any detail search. The bar at the top shows the
+document number, type, version, status, state, whether it is the active
+version, event type and when it was received, with the timber mark, scale
+site, scale date and weigh slip where they apply. The **History** tab lists
+the return's transactions, then all its versions; select a version to open
+it. **Print** on that tab prints every transaction and version (not just the
+page shown) under the return's identifiers; your browser's print dialog can
+also save it as a PDF. On the **Harvest Billing System Edit Error** tab, **Level** says whether an
+error is on the whole version or on one log line, and **Responsibility** who
+must fix it.
+
+Depending on your roles and its state you can **Release**, **Re-Edit**,
+**Hold**, **Cancel**, **Cancel and Replace with Changes**, **Replace with /
+without Changes**, **Discard** or **Clear Digital Signature Failure**. Changes
+that need sign-off show **Approve Change** and **Reject Change** to approvers.
+Use the **Print** buttons for a log tally, weigh slip, sample tally, special
+forest product tally or ledger entry.
+
+### Request a bulk action on detail returns
+
+Scaling Administrators, Industry Site Administrators and Invoice Correction
+Approvers can act on many detail returns at once.
+
+1. **Scale Returns › Detail Returns: A Set of Returns**, then **Request Bulk
+   Action**.
+2. Choose the request (for example **Release**, **Hold**, **Discard**, or
+   **Approve Change**) and enter criteria. Only returns in the status the
+   request needs are listed.
+3. Tick the returns and submit. HBS reports each one as processed, not
+   processed, or an error.
 
 ### Batch slips (ministry)
 

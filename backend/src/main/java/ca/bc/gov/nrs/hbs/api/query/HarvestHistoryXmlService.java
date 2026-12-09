@@ -138,6 +138,10 @@ public class HarvestHistoryXmlService {
   private String fileTypeText(String codes) {
     List<String> list = split(codes);
     if (list.isEmpty()) return "All Land";
+    // The legacy named group (MarkMonthlyBillingForm decoded the group, not its codes).
+    if (list.size() == 1 && FileTypeGroups.isGroup(list.get(0))) {
+      return cut(FileTypeGroups.GROUPS.get(list.get(0).toUpperCase(java.util.Locale.ROOT)), 40);
+    }
     List<String> names = jdbc.queryForList("""
         SELECT expanded_result FROM code_list_table
          WHERE column_name = 'FILE_TYPE_CODE' AND code_argument IN (:codes)

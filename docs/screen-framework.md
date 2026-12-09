@@ -155,6 +155,25 @@ export const screens: ScreenDef[] = [
   savepoint per row (legacy autocommitted each), e.g. `detailReturns.bulk`.
 - `extraLinks` (detail) lead to bespoke pages with record values as URL params
   (e.g. the scaler profile → `/profiles/scaler-key-request?licenceNumber=…`).
+- `headerLinks` (search) add header buttons to other screens or bespoke pages,
+  each gated by its capability (e.g. Detail Returns → **Request Bulk Action**).
+- `tombstone` (detail): `false` drops it; a field list pins those fields
+  (non-empty ones) instead of the keys + first status. A section's `tables`
+  puts several titled tables in one tab (e.g. a single **History** tab).
+- `totals` (search screens and detail-section tables) add legacy totals rows
+  under the table (`components/screens/TotalsRow.tsx`): each is one row from
+  its own query, whose aliases are the table's column keys, keyed by `params`
+  (criteria or record values). The query decides every value: legacy rows
+  printed the parent record's stored figures (ratio, precision …), not sums of
+  the rows. `captions` / `formats` label a value whose column means something
+  else in the rows.
+- `charts` (same places) draw Carbon Charts (`@carbon/charts-react`, lazily
+  loaded by `ScreenChart`, so other pages don't download it): `bar`, `scatter`
+  or `scatterLine` from the table's rows, or from their own `query` (a search
+  shows only one page of rows, so a chart of every row queries for them). `when`
+  shows a chart only for certain criteria values.
+- Formats `ratio` (5 decimals) and `percent` (2 decimals and %) match the legacy
+  `0.00000` and `##0.00%` patterns.
 
 ## Look and layout (nr-fta's)
 

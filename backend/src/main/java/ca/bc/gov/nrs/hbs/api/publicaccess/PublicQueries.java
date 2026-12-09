@@ -71,6 +71,7 @@ public class PublicQueries {
   private static final List<Entry> ENTRIES = List.of(
       // Code lists the public criteria use (reference data).
       all("codes.orgUnits"),
+      all("codes.orgUnitsWithAreas"),
       all("codes.queries.fileTypes"),
       all("codes.queries.species"),
       all("codes.queries.products"),
@@ -105,7 +106,16 @@ public class PublicQueries {
       all("sampling.populations.search"),
       all("sampling.strata.search"),
       all("sampling.populationStats.search"),
-      all("sampling.stratumStats.search"));
+      all("sampling.stratumStats.search"),
+      // Their legacy totals rows (the same JSPs served the public site).
+      all("sampling.strata.totals"),
+      all("sampling.populationStats.totals"),
+      all("sampling.stratumStats.totals"),
+      all("sampling.stratumPlans.totals"),
+      all("sampling.stratumPlans.stats"),
+      all("sampling.planComparison.totals"),
+      all("sampling.planComparison.stats"),
+      all("sampling.stratumComposition.totals"));
 
   private final Map<String, QueryDefinition> definitions = new LinkedHashMap<>();
   private final Map<String, Entry> entries = new LinkedHashMap<>();

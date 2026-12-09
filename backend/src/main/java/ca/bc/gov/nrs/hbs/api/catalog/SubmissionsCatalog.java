@@ -168,7 +168,7 @@ public class SubmissionsCatalog implements QueryCatalog {
         // P041 → P032. Legacy "Specific Transmission ID" OR "General Criteria".
         QueryDefinition.builder("submissions.transmissions")
             .legacy("P041/P032")
-            .capability(Capability.SCALE_RETURNS_VIEW)
+            .capability(Capability.XML_SUBMIT)
             .sql(TRANSMISSION_SQL)
             .filter(QueryFilter.number("transmissionId", "AND t.transmission_id = :transmissionId"))
             .filter(QueryFilter.upper("transmissionType", "AND t.test_file_ind = :transmissionType"))
@@ -213,7 +213,7 @@ public class SubmissionsCatalog implements QueryCatalog {
 
         QueryDefinition.builder("submissions.transmission")
             .legacy("P032")
-            .capability(Capability.SCALE_RETURNS_VIEW)
+            .capability(Capability.XML_SUBMIT)
             .sql(TRANSMISSION_SQL)
             .filter(QueryFilter.required("transmissionId", "AND t.transmission_id = :transmissionId", Type.NUMBER))
             .clientScope(TRANSMISSION_SCOPE)
@@ -310,7 +310,7 @@ public class SubmissionsCatalog implements QueryCatalog {
         // Transmission-level failure reasons (DetailHbsEditError type 8 = TRANSMISSION_FORMAT_ERROR).
         QueryDefinition.builder("submissions.transmissionErrors")
             .legacy("P032")
-            .capability(Capability.SCALE_RETURNS_VIEW)
+            .capability(Capability.XML_SUBMIT)
             .sql("""
                 SELECT e.error_id,
                        e.hbs_edit_err_category_code AS category_code,

@@ -35,6 +35,46 @@ buttons under **Actions**.
 
 ![Multiple Invoices / Statements: documents issued in the last 30 days](images/02-issued-documents.png)
 
+### Look up a timber mark's appraisals
+
+1. **Queries › Timber Mark Information**.
+2. Enter the timber mark and select **Search**, then select the mark in the
+   results.
+3. The page opens on the latest confirmed appraisal. **Details** shows its
+   **Appraisal Information**, and the **Appraised Species / Cruise Volume**,
+   **Stumpage Rates** and **Species / Grade / Product Rates** tabs show its
+   figures.
+4. To see an earlier appraisal, open the **Appraisal History** tab and select
+   its row. The page reopens on that appraisal, and every tab now shows its
+   figures. Use your browser's back button to return to the one you saw
+   before.
+
+### Choose a file type, region or billing type
+
+- **File Type** lists the same groups as the old system (**Crown Land**,
+  **Major Tenures**, **BC Timber Sales**, **Woodlot Licences** and so on).
+  Each group covers all the file types in it. **All Land** covers every file
+  type.
+- **Region/District** lists the current natural resource regions, then the
+  districts, each as code and name (for example *DCR - Campbell River Natural
+  Resource District*). On **Billing History**, **Scaling History** and **List of
+  Invoices and Volume Statements** it also offers **Coast Area**, **North
+  Area** and **South Area**, which cover all the regions in that area.
+- **Billing Type** on **Billing History** and **Scaling History** is a set of
+  check boxes: **Normal**, **Cruise Based**, **Waste** and **Beachcomb**.
+  **Normal** is ticked to start with, and at least one must be ticked.
+
+### Find ratio statements
+
+On **Queries › Multiple Invoices / Statements**, choose the ratio statement
+document type. Each ratio statement shows its year-to-date **Total Volume**
+(sample volume) and **Total Weight** (sample volume divided by the ratio).
+Statements from a default ratio show a volume and weight of 0.
+
+Weight scale invoices show their **Total Weight**: the weight of all the
+return's loads. A cancellation shows a negative weight, like its volume and
+value.
+
 ### Check that statements reached a client
 
 1. **Queries › Transmission Records for Invoices and Statements**.

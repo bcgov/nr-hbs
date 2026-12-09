@@ -38,6 +38,13 @@ Clearing anomalies needs the Scaling Administrator role.
 Entries can be updated or deleted later from their detail page. This needs
 the Scaling Administrator role.
 
+### Print the change log
+
+On **Scale Control › Scale Return Change Log**, select **Print** after a
+search. The report lists the same changes as the search: the changes made
+by the **User ID** you entered (or by everyone when it is blank), from the
+start of the From date to the end of the To date.
+
 ### See the change history of one return
 
 From a return, open its change log. The **Scale Return Change Log** shows

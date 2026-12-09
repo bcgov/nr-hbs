@@ -439,7 +439,10 @@ public class SamplingCatalog implements QueryCatalog {
                             ELSE 'Not Releasable' END AS client_name,
                        s.effective_date, s.expiry_date,
                        s.sample_loads, s.sample_volume, s.sample_weight, s.ratio, s.sample_load_size,
-                       s.sample_standard_deviation, s.sampling_frequency, s.precision
+                       s.sample_standard_deviation, s.sampling_frequency, s.precision,
+                       s.billed_loads, s.billed_volume, s.billed_weight,
+                       ROUND(s.ratio - 2 * CASE WHEN s.average_sample_weight > 0 THEN ROUND(s.sample_standard_deviation / (s.average_sample_weight / 1000), 5) ELSE 0 END, 5) AS minus_two_std_dev,
+                       ROUND(s.ratio + 2 * CASE WHEN s.average_sample_weight > 0 THEN ROUND(s.sample_standard_deviation / (s.average_sample_weight / 1000), 5) ELSE 0 END, 5) AS plus_two_std_dev
                   FROM stratum s
                   JOIN population p ON p.population_number = s.population_number
                                    AND p.sampling_year = s.sampling_year
@@ -460,7 +463,10 @@ public class SamplingCatalog implements QueryCatalog {
         // (SummarySampleScaleReturnVersion: segregation count, total volume = Σ volume at 3 dp,
         // net weight), SampleCompilation.getRatio (StatisticsCalculator.calculateRatioPerTonne:
         // volume / (weight / 1000), 5 dp HALF_UP; 0 when the weight is 0) and SAMPLE_CATEGORIZATION.
-        // Also the data of the P876 (ratio vs scale date) and P877 (volume vs weight) charts.
+        // Also the data of the P876 (ratio vs scale date) and P877 (volume vs weight) charts: the
+        // stratum mean ratio and ±2 standard deviations (Stratum.getPlus/MinusTwoStdDev,
+        // StatisticsCalculator: sdT = stdev / (average weight / 1000), 5 dp), as ratios at each
+        // scale date and as volumes at each sample weight.
         QueryDefinition.builder("sampling.stratumSamples.list")
             .legacy("P865/P876/P877")
             .capability(Capability.SAMPLING_VIEW)
@@ -477,7 +483,13 @@ public class SamplingCatalog implements QueryCatalog {
                        DECODE(cat.ratio_outlier_ind, 'Y', 'Y', NULL, NULL, 'N') AS ratio_outlier,
                        cat.predominant_species, cat.first_major_species, cat.second_major_species,
                        cat.predominant_grade, cat.first_major_grade, cat.second_major_grade,
-                       'S' AS return_type
+                       'S' AS return_type,
+                       st.ratio AS mean_ratio,
+                       ROUND(st.ratio + 2 * CASE WHEN st.average_sample_weight > 0 THEN ROUND(st.sample_standard_deviation / (st.average_sample_weight / 1000), 5) ELSE 0 END, 5) AS plus_two_std_dev,
+                       ROUND(st.ratio - 2 * CASE WHEN st.average_sample_weight > 0 THEN ROUND(st.sample_standard_deviation / (st.average_sample_weight / 1000), 5) ELSE 0 END, 5) AS minus_two_std_dev,
+                       st.ratio * s.net_weight / 1000 AS mean_volume,
+                       ROUND(st.ratio + 2 * CASE WHEN st.average_sample_weight > 0 THEN ROUND(st.sample_standard_deviation / (st.average_sample_weight / 1000), 5) ELSE 0 END, 5) * s.net_weight / 1000 AS plus_two_volume,
+                       ROUND(st.ratio - 2 * CASE WHEN st.average_sample_weight > 0 THEN ROUND(st.sample_standard_deviation / (st.average_sample_weight / 1000), 5) ELSE 0 END, 5) * s.net_weight / 1000 AS minus_two_volume
                   FROM hbs_scale_return sr
                   JOIN sample_scale_summary s ON s.document_control_number = sr.document_control_number
                   JOIN sample_scl_smry_txn t ON t.document_control_number = s.document_control_number
@@ -487,6 +499,9 @@ public class SamplingCatalog implements QueryCatalog {
                                FROM sample_segregation
                               GROUP BY document_control_number, version) seg
                          ON seg.document_control_number = s.document_control_number AND seg.version = s.version
+                  LEFT JOIN stratum st ON st.population_number = s.population_number
+                                      AND st.sampling_year = s.sampling_year
+                                      AND st.stratum_number = s.stratum_number
                   LEFT JOIN sample_categorization cat ON cat.trx_id = t.trx_id
                  WHERE s.scl_rtn_version_state_code = 'ISS'
                    AND (t.event_sequence = (SELECT MAX(t2.event_sequence) FROM sample_scl_smry_txn t2
@@ -534,7 +549,7 @@ public class SamplingCatalog implements QueryCatalog {
             .maxRows(500)
             .build(),
 
-        // ── P875 Chart of Sample Loads vs Scale Month (data as a table: no chart library) ──
+        // ── P875 Chart of Sample Loads vs Scale Month (the chart and its data table) ──
         // RetrieveSampleLoadsTag: the months from the stratum's effective month through its
         // expiry month + 3, at least 12; per month DacHelper.findSampleLoadCountByDate = the
         // active, visible sample summary versions of the stratum scaled in that month.
@@ -612,6 +627,193 @@ public class SamplingCatalog implements QueryCatalog {
             .filter(QueryFilter.required("trxId", "AND st.trx_id = :trxId", Type.NUMBER))
             .orderBy("st.scale_species_code, st.scale_grade_code")
             .maxRows(500)
+            .build(),
+
+        // ── Totals rows (legacy "Population Totals" / "Stratum Totals" / "Sample Totals") ──
+        // The legacy rows printed the parent record's stored figures, not sums of the rows
+        // shown; each query's aliases are the table's column keys so a value lands under its column.
+
+        // P860 (smp/P860.jsp:118-131): the POPULATION row; stratum count under Stratum Number.
+        QueryDefinition.builder("sampling.strata.totals")
+            .legacy("P860 Population Totals")
+            .capability(Capability.SAMPLING_VIEW)
+            .sql("""
+                SELECT pop.stratum_count AS stratum_number,
+                       pop.sample_loads, pop.sample_volume, pop.sample_weight, pop.ratio,
+                       pop.sample_load_size, pop.billed_loads, pop.billed_volume, pop.billed_weight,
+                       pop.precision
+                  FROM population pop
+                 WHERE 1=1""")
+            .filter(QueryFilter.required("population", "AND pop.population_number = :population", Type.STRING))
+            .filter(QueryFilter.required("samplingYear", "AND pop.sampling_year = :samplingYear", Type.NUMBER))
+            .orderBy("pop.population_number")
+            .maxRows(1)
+            .build(),
+
+        // P861/P862/P863 (P861.jsp:152-173): the POPULATION row; the weight sat under the Fraction column.
+        QueryDefinition.builder("sampling.populationStats.totals")
+            .legacy("P861 Population Totals")
+            .capability(Capability.SAMPLING_VIEW)
+            .sql("""
+                SELECT pop.sample_loads, pop.sample_volume, pop.sample_weight AS volume_fraction,
+                       pop.ratio, pop.billed_volume, pop.precision
+                  FROM population pop
+                 WHERE 1=1""")
+            .filter(QueryFilter.required("population", "AND pop.population_number = :population", Type.STRING))
+            .filter(QueryFilter.required("samplingYear", "AND pop.sampling_year = :samplingYear", Type.NUMBER))
+            .orderBy("pop.population_number")
+            .maxRows(1)
+            .build(),
+
+        // P866/P867/P868 (P866.jsp:198-220): the STRATUM row, laid out as P861's.
+        QueryDefinition.builder("sampling.stratumStats.totals")
+            .legacy("P866 Stratum Totals")
+            .capability(Capability.SAMPLING_VIEW)
+            .sql("""
+                SELECT s.sample_loads, s.sample_volume, s.sample_weight AS volume_fraction,
+                       s.ratio, s.billed_volume, s.precision
+                  FROM stratum s
+                 WHERE 1=1""")
+            .filter(QueryFilter.required("population", "AND s.population_number = :population", Type.STRING))
+            .filter(QueryFilter.required("samplingYear", "AND s.sampling_year = :samplingYear", Type.NUMBER))
+            .filter(QueryFilter.required("stratumNumber", "AND s.stratum_number = :stratumNumber", Type.STRING))
+            .orderBy("s.stratum_number")
+            .maxRows(1)
+            .build(),
+
+        // P871/P872/P873 (P871.jsp:193-207): the sample's volume and net weight, and the sum of
+        // the listed rows' ratios (hbs3:sum, 5 dp HALF_UP).
+        QueryDefinition.builder("sampling.sampleStats.totals")
+            .legacy("P871 Sample Totals")
+            .capability(Capability.SAMPLING_VIEW)
+            .sql("""
+                SELECT k.stat_type, t.trx_id,
+                       NVL(seg.total_volume, 0) AS sample_volume,
+                       s.net_weight AS volume_fraction,
+                       ROUND(CASE k.stat_type
+                               WHEN 'SPC' THEN (SELECT SUM(x.ratio) FROM sample_species_stats x WHERE x.trx_id = t.trx_id)
+                               WHEN 'GRD' THEN (SELECT SUM(x.ratio) FROM sample_grade_stats x WHERE x.trx_id = t.trx_id)
+                               ELSE (SELECT SUM(x.ratio) FROM sample_segregation_stats x WHERE x.trx_id = t.trx_id)
+                             END, 5) AS ratio
+                  FROM (SELECT 'SPC' AS stat_type FROM dual
+                        UNION ALL SELECT 'GRD' FROM dual
+                        UNION ALL SELECT 'SGR' FROM dual) k
+                 CROSS JOIN sample_scl_smry_txn t
+                  JOIN sample_scale_summary s ON s.document_control_number = t.document_control_number
+                                             AND s.version = t.version
+                  LEFT JOIN (SELECT document_control_number, version, ROUND(SUM(volume), 3) AS total_volume
+                               FROM sample_segregation
+                              GROUP BY document_control_number, version) seg
+                         ON seg.document_control_number = s.document_control_number AND seg.version = s.version
+                 WHERE 1=1""")
+            .filter(QueryFilter.required("type", "AND k.stat_type = :type", Type.UPPER))
+            .filter(QueryFilter.required("trxId", "AND t.trx_id = :trxId", Type.NUMBER))
+            .orderBy("t.trx_id")
+            .maxRows(1)
+            .build(),
+
+        // P882 (P882.jsp:182-200): sums of the comparison rows (hbs3:sum), stratum count from POPULATION.
+        QueryDefinition.builder("sampling.planComparison.totals")
+            .legacy("P882 Population Totals")
+            .capability(Capability.SAMPLING_VIEW)
+            .sql("""
+                SELECT MAX(pop.stratum_count) AS stratum_number,
+                       SUM(stp.target_sample_calc) AS sample_loads_plan,
+                       SUM(s.sample_loads) AS sample_loads_actual,
+                       SUM(stp.estimated_loads) AS billed_loads_plan,
+                       SUM(s.billed_loads) AS billed_loads_actual,
+                       ROUND(SUM(stp.estimated_volume), 3) AS volume_plan,
+                       ROUND(SUM(s.billed_volume), 3) AS volume_actual
+                  FROM sample_plan sp
+                  JOIN stratum s ON s.population_number = sp.population_number
+                                AND s.sampling_year = sp.sampling_year
+                  JOIN stratum_plan stp ON stp.stratum_plan_id = s.stratum_plan_id
+                  LEFT JOIN population pop ON pop.population_number = sp.population_number
+                                          AND pop.sampling_year = sp.sampling_year
+                 WHERE """ + PLAN_VISIBLE)
+            .filter(QueryFilter.required("planId", "AND sp.plan_id = :planId", Type.NUMBER))
+            .orderBy("1")
+            .maxRows(1)
+            .build(),
+
+        // P882 (P882.jsp:207-233) "Population Stats": planned vs actual load size and precision.
+        QueryDefinition.builder("sampling.planComparison.stats")
+            .legacy("P882 Population Stats")
+            .capability(Capability.SAMPLING_VIEW)
+            .sql("""
+                SELECT pop.estimated_load_size AS load_size_plan, pop.sample_load_size AS load_size_actual,
+                       sp.target_precision_calc AS precision_plan, pop.precision AS precision_actual
+                  FROM sample_plan sp
+                  JOIN population pop ON pop.population_number = sp.population_number
+                                     AND pop.sampling_year = sp.sampling_year
+                 WHERE """ + PLAN_VISIBLE)
+            .filter(QueryFilter.required("planId", "AND sp.plan_id = :planId", Type.NUMBER))
+            .orderBy("sp.plan_id")
+            .maxRows(1)
+            .build(),
+
+        // P883 (P883.jsp:233-249) "Population Totals" (hbs3:calculatePopulationTotals →
+        // Statistics.java): Σ volume (3 dp), Σ loads, Σ optimum / target samples; the sample
+        // columns are blank for a default-ratio plan.
+        QueryDefinition.builder("sampling.stratumPlans.totals")
+            .legacy("P883 Population Totals")
+            .capability(Capability.SAMPLING_VIEW)
+            .sql("""
+                SELECT ROUND(SUM(stp.estimated_volume), 3) AS estimated_volume,
+                       SUM(stp.estimated_loads) AS estimated_loads,
+                       CASE WHEN MAX(sp.ratio_type_code) <> 'D' THEN SUM(stp.optimum_sample_calc) END AS optimum_sample_calc,
+                       CASE WHEN MAX(sp.ratio_type_code) <> 'D' THEN SUM(stp.target_sample_calc) END AS target_sample_calc
+                  FROM stratum_plan stp
+                  JOIN sample_plan sp ON sp.plan_id = stp.plan_id
+                 WHERE """ + PLAN_VISIBLE)
+            .filter(QueryFilter.required("planId", "AND stp.plan_id = :planId", Type.NUMBER))
+            .orderBy("1")
+            .maxRows(1)
+            .build(),
+
+        // P883 (P883.jsp:251-270) "Population Stats": load size (Σ volume / Σ loads, 2 dp, 0 when
+        // either is 0), the plan's stored precisions (Ticket 3385) and the frequencies
+        // ROUND(Σ loads / Σ samples − 0.5).
+        QueryDefinition.builder("sampling.stratumPlans.stats")
+            .legacy("P883 Population Stats")
+            .capability(Capability.SAMPLING_VIEW)
+            .sql("""
+                SELECT CASE WHEN SUM(stp.estimated_volume) > 0 AND SUM(stp.estimated_loads) > 0
+                            THEN ROUND(SUM(stp.estimated_volume) / SUM(stp.estimated_loads), 2) ELSE 0 END
+                         AS estimated_load_size,
+                       CASE WHEN MAX(sp.ratio_type_code) <> 'D' THEN MAX(sp.optimum_precision_calc) END
+                         AS optimum_precision_calc,
+                       CASE WHEN MAX(sp.ratio_type_code) <> 'D' THEN MAX(sp.target_precision_calc) END
+                         AS target_precision_calc,
+                       CASE WHEN MAX(sp.ratio_type_code) <> 'D' THEN
+                         CASE WHEN SUM(stp.optimum_sample_calc) > 0
+                              THEN ROUND(SUM(stp.estimated_loads) / SUM(stp.optimum_sample_calc) - 0.5) ELSE 0 END
+                       END AS optimum_frequency_calc,
+                       CASE WHEN MAX(sp.ratio_type_code) <> 'D' THEN
+                         CASE WHEN SUM(stp.target_sample_calc) > 0
+                              THEN ROUND(SUM(stp.estimated_loads) / SUM(stp.target_sample_calc) - 0.5) ELSE 0 END
+                       END AS target_frequency_calc
+                  FROM stratum_plan stp
+                  JOIN sample_plan sp ON sp.plan_id = stp.plan_id
+                 WHERE """ + PLAN_VISIBLE)
+            .filter(QueryFilter.required("planId", "AND stp.plan_id = :planId", Type.NUMBER))
+            .orderBy("1")
+            .maxRows(1)
+            .build(),
+
+        // P884/P885 (P884.jsp:133-140): Σ default ratio, 5 dp.
+        QueryDefinition.builder("sampling.stratumComposition.totals")
+            .legacy("P884 Totals")
+            .capability(Capability.SAMPLING_VIEW)
+            .sql("""
+                SELECT ROUND(SUM(c.default_ratio), 5) AS default_ratio
+                  FROM stratum_plan_composition c
+                  JOIN stratum_plan stp ON stp.stratum_plan_id = c.stratum_plan_id
+                  JOIN sample_plan sp ON sp.plan_id = stp.plan_id
+                 WHERE """ + PLAN_VISIBLE)
+            .filter(QueryFilter.required("stratumPlanId", "AND c.stratum_plan_id = :stratumPlanId", Type.NUMBER))
+            .orderBy("1")
+            .maxRows(1)
             .build()
     );
   }

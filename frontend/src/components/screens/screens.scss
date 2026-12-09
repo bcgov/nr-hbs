@@ -154,3 +154,63 @@
   gap: 0.25rem;
   white-space: nowrap;
 }
+
+// Several child tables in one tab (e.g. History: transactions, then versions).
+.hbs-detail__tables {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.hbs-detail__table-title {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+  margin-block-end: 0.75rem;
+}
+
+// The legacy totals row ("Population Totals" …): set apart from the rows above.
+.hbs-table__totals td {
+  border-block-start: 2px solid var(--cds-border-strong-01, #8d8d8d);
+  font-weight: 600;
+  background: var(--cds-layer-accent-01, #e0e0e0);
+}
+
+// A chart under its table (legacy Cewolf graphs, drawn by Carbon Charts).
+.hbs-chart {
+  margin: 1.5rem 0 0;
+  padding: 1rem;
+  background: var(--cds-layer-01, #fff);
+}
+
+/* Check box groups (FieldDef type 'checkboxes'): the boxes flow across the cell. */
+.hbs-checkboxes {
+  margin: 0;
+}
+
+.hbs-checkboxes__items {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.5rem;
+}
+
+.hbs-checkboxes__items .cds--checkbox-wrapper {
+  margin: 0;
+}
+
+.hbs-checkboxes__all {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.hbs-checkboxes__error {
+  display: block;
+  color: var(--cds-text-error, #da1e28);
+}
+
+/* A tables tab's Print button, above its first table. */
+.hbs-detail__print {
+  display: flex;
+  justify-content: flex-end;
+}

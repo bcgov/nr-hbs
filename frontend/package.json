@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@carbon/charts-react": "^1.27.28",
     "@carbon/icons-react": "^11.64.0",
     "@carbon/pictograms-react": "^11.107.0",
     "@carbon/react": "^1.105.0",

@@ -22,6 +22,12 @@ billing role.
 
 ## Common tasks
 
+### Print the final bill status
+
+On **Billing › Final Bill Status Summary**, search, then select **Print**.
+The report lists the same populations as the search, with the same
+criteria.
+
 ### Hold or release final bills before they issue
 
 1. **Billing › Search For Unissued Final Bills**.

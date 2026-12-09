@@ -3,6 +3,7 @@ package ca.bc.gov.nrs.hbs.api.catalog;
 import ca.bc.gov.nrs.hbs.api.query.Capability;
 import ca.bc.gov.nrs.hbs.api.query.QueryCatalog;
 import ca.bc.gov.nrs.hbs.api.query.QueryDefinition;
+import ca.bc.gov.nrs.hbs.api.query.FileTypeGroups;
 import ca.bc.gov.nrs.hbs.api.query.QueryFilter;
 import ca.bc.gov.nrs.hbs.api.query.QueryFilter.Type;
 import org.springframework.stereotype.Component;
@@ -41,18 +42,37 @@ public class QueriesReportsCatalog implements QueryCatalog {
     return "CASE WHEN " + releasable(fc) + " THEN " + expression + " ELSE 'Not Releasable' END AS " + alias;
   }
 
-  /** Billing-type checkbox groups → BILLING_TYPE_CODE (HBS_GET_HISTORY strBillingTypeFilter). */
+  /**
+   * Billing-type check boxes → BILLING_TYPE_CODE (HBS_GET_HISTORY strBillingTypeFilter): any
+   * of the ticked types. A LIST value arrives upper-cased ("NORMAL,WASTE").
+   */
   private static final String BILLING_TYPE = """
-      AND ((:billingType = 'Normal' AND hh.billing_type_code = 'NP')
-        OR (:billingType = 'Cruise' AND hh.billing_type_code = 'CR')
-        OR (:billingType = 'Waste' AND hh.billing_type_code IN ('WA', 'WU'))
-        OR (:billingType = 'Beachcomb' AND hh.billing_type_code IN ('B1', 'B2', 'B3', 'B4', 'B5', 'B6')))""";
+      AND (('NORMAL' IN (:billingType) AND hh.billing_type_code = 'NP')
+        OR ('CRUISE' IN (:billingType) AND hh.billing_type_code = 'CR')
+        OR ('WASTE' IN (:billingType) AND hh.billing_type_code IN ('WA', 'WU'))
+        OR ('BEACHCOMB' IN (:billingType) AND hh.billing_type_code IN ('B1', 'B2', 'B3', 'B4', 'B5', 'B6')))""";
 
-  /** Latest confirmed appraisal of the mark (HBS_3R481_CONDITIONAL aw_max). */
-  private static final String LATEST_CNF = """
-      aw.appraisal_sts_st = 'CNF'
-      AND aw.app_effective_date = (SELECT MAX(aw2.app_effective_date) FROM app_worksheet aw2
-                                    WHERE aw2.timber_mark = aw.timber_mark AND aw2.appraisal_sts_st = 'CNF')""";
+  /**
+   * A region / district criterion that also takes the legacy roll-up areas (OrgUnitsTag
+   * includeInteriorRegion; HBS_CONSTANTS): Coast 10001, North 10002, South 10003.
+   */
+  static String regionOrArea(String param, String district, String region) {
+    String p = ":" + param;
+    return "AND (" + district + " = " + p + " OR " + region + " = " + p
+        + " OR (" + p + " = 10001 AND " + region + " IN (1909, 1910))"
+        + " OR (" + p + " = 10002 AND " + region + " IN (1905, 1906, 1908))"
+        + " OR (" + p + " = 10003 AND " + region + " IN (1903, 1904, 1907)))";
+  }
+
+  /**
+   * P481 First/Previous/Next/Last appraisal paging: the timber-mark page shows one confirmed
+   * appraisal at a time. The detail query joins every confirmed appraisal and keeps the newest
+   * (HBS_3R481_CONDITIONAL aw_max) unless {@code appEffectiveDate} names one; the child tables
+   * (species / cruise volume, stumpage rates, SPG rates) take the shown appraisal's date.
+   */
+  private static QueryFilter appraisalDate(String alias) {
+    return QueryFilter.date("appEffectiveDate", "AND TRUNC(" + alias + ".app_effective_date) = :appEffectiveDate");
+  }
 
   @Override
   public List<QueryDefinition> queries() {
@@ -110,10 +130,10 @@ public class QueriesReportsCatalog implements QueryCatalog {
         .filter(QueryFilter.required("billingTo", "AND hh.billing_period < ADD_MONTHS(TRUNC(:billingTo, 'MM'), 1)",
             Type.DATE))
         .filter(QueryFilter.number("regionDistrict",
-            "AND (mbc.forest_district = :regionDistrict OR mbc.forest_region = :regionDistrict)"))
+            regionOrArea("regionDistrict", "mbc.forest_district", "mbc.forest_region")))
         .filter(QueryFilter.eq("clientNumber", "AND mbc.client_number = :clientNumber"))
         .filter(QueryFilter.eq("clientLocation", "AND mbc.client_locn_code = :clientLocation"))
-        .filter(QueryFilter.of("fileType", "AND mbc.file_type_code IN (:fileType)", Type.LIST))
+        .filter(QueryFilter.upper("fileType", FileTypeGroups.filter("mbc.file_type_code")))
         .filter(QueryFilter.of("mgmtUnitType", "AND mbc.mgmt_unit_type IN (:mgmtUnitType)", Type.LIST))
         .filter(QueryFilter.upper("mgmtUnitNo", "AND mbc.mgmt_unit_id = :mgmtUnitNo"))
         .filter(QueryFilter.of("forestFileId", "AND mbc.forest_file_id IN (:forestFileId)", Type.LIST))
@@ -121,7 +141,7 @@ public class QueriesReportsCatalog implements QueryCatalog {
         .filter(QueryFilter.upper("species", "AND hh.hdbs_tree_species = :species"))
         .filter(QueryFilter.upper("product", "AND hh.forest_product_cde = :product"))
         .filter(QueryFilter.upper("grade", "AND hh.log_grade = :grade"))
-        .filter(QueryFilter.eq("billingType", BILLING_TYPE))
+        .filter(QueryFilter.of("billingType", BILLING_TYPE, Type.LIST))
         .sort("timberMark", "hh.timber_mark")
         .sort("billingPeriod", "hh.billing_period")
         .sort("totalVolumeBilled", "hh.volume_billed")
@@ -189,13 +209,13 @@ public class QueriesReportsCatalog implements QueryCatalog {
         .filter(QueryFilter.required("scalingTo",
             "AND hh.scaling_period < ADD_MONTHS(TRUNC(:scalingTo, 'MM'), 1)", Type.DATE))
         .filter(QueryFilter.number("regionDistrict",
-            "AND (mbc.forest_district = :regionDistrict OR mbc.forest_region = :regionDistrict)"))
+            regionOrArea("regionDistrict", "mbc.forest_district", "mbc.forest_region")))
         .filter(QueryFilter.number("regionScaled",
-            "AND (orgdist.org_unit_no = :regionScaled OR orgdist.rollup_region_no = :regionScaled)"))
+            regionOrArea("regionScaled", "orgdist.org_unit_no", "orgdist.rollup_region_no")))
         .filter(QueryFilter.upper("scaleSite", "AND hh.scale_site = :scaleSite"))
         .filter(QueryFilter.eq("clientNumber", "AND mbc.client_number = :clientNumber"))
         .filter(QueryFilter.eq("clientLocation", "AND mbc.client_locn_code = :clientLocation"))
-        .filter(QueryFilter.of("fileType", "AND mbc.file_type_code IN (:fileType)", Type.LIST))
+        .filter(QueryFilter.upper("fileType", FileTypeGroups.filter("mbc.file_type_code")))
         .filter(QueryFilter.of("mgmtUnitType", "AND mbc.mgmt_unit_type IN (:mgmtUnitType)", Type.LIST))
         .filter(QueryFilter.upper("mgmtUnitNo", "AND mbc.mgmt_unit_id = :mgmtUnitNo"))
         .filter(QueryFilter.of("forestFileId", "AND mbc.forest_file_id IN (:forestFileId)", Type.LIST))
@@ -203,7 +223,7 @@ public class QueriesReportsCatalog implements QueryCatalog {
         .filter(QueryFilter.upper("species", "AND hh.scale_species_code = :species"))
         .filter(QueryFilter.upper("product", "AND hh.scale_product_code = :product"))
         .filter(QueryFilter.upper("grade", "AND hh.scale_grade_code = :grade"))
-        .filter(QueryFilter.eq("billingType", BILLING_TYPE))
+        .filter(QueryFilter.of("billingType", BILLING_TYPE, Type.LIST))
         .sort("timberMark", "hh.timber_mark")
         .sort("scalingPeriod", "hh.scaling_period")
         .sort("scaleSite", "hh.scale_site")
@@ -236,7 +256,7 @@ public class QueriesReportsCatalog implements QueryCatalog {
         .build();
   }
 
-  // ── P481 Timber Mark Query (Timber Mark / Tenure / Client / latest Appraisal) ─
+  // ── P481 Timber Mark Query (Timber Mark / Tenure / Client / one Appraisal, latest by default) ─
   private static QueryDefinition timberMarkDetail() {
     return QueryDefinition.builder("timberMarks.detail")
         .legacy("P481")
@@ -302,7 +322,7 @@ public class QueriesReportsCatalog implements QueryCatalog {
               LEFT JOIN tenure_term tt ON tt.forest_file_id = mbc.forest_file_id
                      AND tt.tenure_term = (SELECT MAX(t2.tenure_term) FROM tenure_term t2
                                             WHERE t2.forest_file_id = mbc.forest_file_id)
-              LEFT JOIN app_worksheet aw ON aw.timber_mark = tm.timber_mark AND %s
+              LEFT JOIN app_worksheet aw ON aw.timber_mark = tm.timber_mark AND aw.appraisal_sts_st = 'CNF'
               LEFT JOIN code_list_table smc ON smc.column_name = 'SALE_METHOD_CODE' AND smc.code_argument = hs.sale_method_code
               LEFT JOIN code_list_table tsc ON tsc.column_name = 'TIMBER_STATUS_CODE' AND tsc.code_argument = tm.mark_status_st
               LEFT JOIN code_list_table qtc ON qtc.column_name = 'QUOTA_TYPE_CODE' AND qtc.code_argument = tm.quota_type_code
@@ -325,10 +345,11 @@ public class QueriesReportsCatalog implements QueryCatalog {
                 sever("fc", "cl.city", "city"),
                 sever("fc", "cl.province", "province"),
                 sever("fc", "cl.country", "country"),
-                sever("fc", "cl.postal_code", "postal_code"),
-                LATEST_CNF))
+                sever("fc", "cl.postal_code", "postal_code")))
         .filter(QueryFilter.required("timberMark", "AND tm.timber_mark = :timberMark", Type.UPPER))
-        .orderBy("tm.timber_mark")
+        .filter(appraisalDate("aw"))
+        // Newest confirmed appraisal first: maxRows(1) keeps it when no appraisal is named.
+        .orderBy("tm.timber_mark, aw.app_effective_date DESC NULLS LAST")
         .maxRows(1)
         .build();
   }
@@ -353,7 +374,7 @@ public class QueriesReportsCatalog implements QueryCatalog {
         .build();
   }
 
-  /** Appraised Species / Cruise Volume — APPINT_SPECIES (Interior) or APP_SPECIES (Coast) per APPRAISAL_MTHD_CD. */
+  /** Appraised Species / Cruise Volume of the shown appraisal — APPINT_SPECIES (Interior) or APP_SPECIES (Coast) per APPRAISAL_MTHD_CD. */
   private static QueryDefinition timberMarkSpecies() {
     return QueryDefinition.builder("timberMarks.species")
         .legacy("P481")
@@ -364,21 +385,22 @@ public class QueriesReportsCatalog implements QueryCatalog {
                       FROM appint_species s
                       JOIN app_worksheet aw ON aw.timber_mark = s.timber_mark
                                            AND aw.app_effective_date = s.app_effective_date
-                     WHERE aw.appraisal_mthd_cd = 'I' AND %1$s
+                     WHERE aw.appraisal_mthd_cd = 'I' AND aw.appraisal_sts_st = 'CNF'
                     UNION ALL
                     SELECT s.timber_mark, s.app_effective_date, s.hdbs_tree_species, s.species_volume
                       FROM app_species s
                       JOIN app_worksheet aw ON aw.timber_mark = s.timber_mark
                                            AND aw.app_effective_date = s.app_effective_date
-                     WHERE aw.appraisal_mthd_cd = 'C' AND %1$s) d
-             WHERE 1=1""".formatted(LATEST_CNF))
+                     WHERE aw.appraisal_mthd_cd = 'C' AND aw.appraisal_sts_st = 'CNF') d
+             WHERE 1=1""")
         .filter(QueryFilter.required("timberMark", "AND d.timber_mark = :timberMark", Type.UPPER))
+        .filter(appraisalDate("d"))
         .orderBy("d.species")
         .maxRows(200)
         .build();
   }
 
-  /** Stumpage rates of the latest confirmed appraisal; Reserve Rate = total − (bonus + dev + silv) (StumpageRate.getReserveRate). */
+  /** Stumpage rates of the shown confirmed appraisal; Reserve Rate = total − (bonus + dev + silv) (StumpageRate.getReserveRate). */
   private static QueryDefinition timberMarkStumpageRates() {
     return QueryDefinition.builder("timberMarks.stumpageRates")
         .legacy("P481")
@@ -392,8 +414,9 @@ public class QueriesReportsCatalog implements QueryCatalog {
               FROM app_stmpg_rate asr
               JOIN app_worksheet aw ON aw.timber_mark = asr.timber_mark
                                    AND aw.app_effective_date = asr.app_effective_date
-             WHERE %s""".formatted(LATEST_CNF))
+             WHERE aw.appraisal_sts_st = 'CNF'""")
         .filter(QueryFilter.required("timberMark", "AND asr.timber_mark = :timberMark", Type.UPPER))
+        .filter(appraisalDate("aw"))
         .orderBy("asr.stmpg_rte_efctv_dt")
         .maxRows(500)
         .build();
@@ -416,8 +439,9 @@ public class QueriesReportsCatalog implements QueryCatalog {
               FROM app_spp_sp_prod sp
               JOIN app_worksheet aw ON aw.timber_mark = sp.timber_mark
                                    AND aw.app_effective_date = sp.app_effective_date
-             WHERE %s""".formatted(LATEST_CNF))
+             WHERE aw.appraisal_sts_st = 'CNF'""")
         .filter(QueryFilter.required("timberMark", "AND sp.timber_mark = :timberMark", Type.UPPER))
+        .filter(appraisalDate("aw"))
         .orderBy("sp.hdbs_spp_prd_grade")
         .maxRows(1000)
         .build();

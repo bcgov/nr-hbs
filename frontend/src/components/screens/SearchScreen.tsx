@@ -38,8 +38,10 @@ import { linkHref, reportApplies } from './links';
 import ReportButton from './ReportButton';
 import ReportDialogButton from './ReportDialogButton';
 import ReportMenu from './ReportMenu';
+import ScreenChart from './ScreenChart';
 import ScreenLayout from './ScreenLayout';
 import { useScreenApi } from './screenApi';
+import TotalsRow from './TotalsRow';
 
 const SearchingIcon = () => <Loading small withOverlay={false} description="" />;
 
@@ -265,15 +267,28 @@ export const SearchScreen: FC<{ screen: SearchScreenDef }> = ({ screen }) => {
   const createVisible = screen.createLink && can(user, screen.createLink.capability);
   const createHref = screen.createLink ? linkHref(screen.createLink, form, (id) => api.screenHref(id, user)) : null;
   const open = (href: string) => navigate(href, { state: originState(here) });
+  const headerLinks = (screen.headerLinks ?? [])
+    .filter((l) => can(user, l.capability))
+    .map((link) => ({ link, href: linkHref(link, form, (id) => api.screenHref(id, user)) }))
+    .filter((l): l is { link: typeof l.link; href: string } => !!l.href);
 
   return (
     <ScreenLayout
       screen={screen}
       actions={
-        createVisible && createHref ? (
-          <Button size="md" kind="tertiary" renderIcon={Add} onClick={() => open(createHref)}>
-            {screen.createLink?.label ?? 'Add'}
-          </Button>
+        (createVisible && createHref) || headerLinks.length > 0 ? (
+          <>
+            {headerLinks.map(({ link, href }) => (
+              <Button key={link.label ?? href} size="md" kind="tertiary" onClick={() => open(href)}>
+                {link.label}
+              </Button>
+            ))}
+            {createVisible && createHref && (
+              <Button size="md" kind="tertiary" renderIcon={Add} onClick={() => open(createHref)}>
+                {screen.createLink?.label ?? 'Add'}
+              </Button>
+            )}
+          </>
         ) : undefined
       }
     >
@@ -490,6 +505,16 @@ export const SearchScreen: FC<{ screen: SearchScreenDef }> = ({ screen }) => {
                                 </TableRow>
                               );
                             })}
+                            {searched && (screen.totals ?? []).map((t) => (
+                              <TotalsRow
+                                key={t.label}
+                                totals={t}
+                                columns={screen.columns}
+                                source={searched}
+                                leading={hasBulk ? 1 : 0}
+                                trailing={hasRowActions ? 1 : 0}
+                              />
+                            ))}
                           </TableBody>
                         </Table>
                       </TableContainer>
@@ -505,6 +530,8 @@ export const SearchScreen: FC<{ screen: SearchScreenDef }> = ({ screen }) => {
                   onChange={({ page: p, pageSize: s }) => void execute(searched ?? form, p - 1, s, sort)}
                   size="md"
                 />
+                {searched &&
+                  (screen.charts ?? []).map((c) => <ScreenChart key={c.title} chart={c} rows={rows} source={searched} />)}
               </>
             ) : (
               <EmptyState

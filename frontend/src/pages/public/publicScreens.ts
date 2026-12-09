@@ -1,6 +1,6 @@
 import { screens as queryScreens } from '@/screens/areas/queries';
 import { screens as samplingScreens } from '@/screens/areas/stratum-planner';
-import type { DetailScreenDef, FieldDef, ScreenDef, SearchScreenDef } from '@/screens/types';
+import type { ChartDef, DetailScreenDef, FieldDef, ScreenDef, SearchScreenDef, TotalsDef } from '@/screens/types';
 
 /**
  * The public (anonymous) read-only area — what the legacy app showed a visitor
@@ -20,6 +20,7 @@ import type { DetailScreenDef, FieldDef, ScreenDef, SearchScreenDef } from '@/sc
  */
 export const PUBLIC_QUERIES = new Set<string>([
   'codes.orgUnits',
+  'codes.orgUnitsWithAreas',
   'codes.queries.fileTypes',
   'codes.queries.species',
   'codes.queries.products',
@@ -44,7 +45,22 @@ export const PUBLIC_QUERIES = new Set<string>([
   'sampling.strata.search',
   'sampling.populationStats.search',
   'sampling.stratumStats.search',
+  'sampling.strata.totals',
+  'sampling.populationStats.totals',
+  'sampling.stratumStats.totals',
+  'sampling.stratumPlans.totals',
+  'sampling.stratumPlans.stats',
+  'sampling.planComparison.totals',
+  'sampling.planComparison.stats',
+  'sampling.stratumComposition.totals',
 ]);
+
+/** A table's (or a search's) totals rows and charts, without those the public may not query. */
+const publicExtras = <T extends { totals?: TotalsDef[]; charts?: ChartDef[] }>(t: T): T => ({
+  ...t,
+  totals: t.totals?.filter((x) => PUBLIC_QUERIES.has(x.query)),
+  charts: t.charts?.filter((c) => !c.query || PUBLIC_QUERIES.has(c.query)),
+});
 
 /** Criteria the public may not use, per screen (backend PublicQueries drops them too). */
 const DROPPED_CRITERIA: Record<string, string[]> = {
@@ -57,12 +73,17 @@ const DROPPED_CRITERIA: Record<string, string[]> = {
 const FOI_NOTE =
   'Personal information of individual (non-company) clients is not releasable on the public site and is shown as "Not Releasable".';
 
+/** Legacy include/foidisclaimer.html, shown on the public billing, scaling and statement pages. */
+const FOIPPA_NOTICE =
+  'Please be advised that this information may be released under the Freedom of Information and Protection of ' +
+  'Privacy Act. For more information, please contact Forests.RevenueBranchOffice@gov.bc.ca.';
+
 /** Notes shown on the public version of a screen (legacy public-site rules). */
 const PUBLIC_NOTES: Record<string, string> = {
-  'billing-history': FOI_NOTE,
-  'scaling-history': FOI_NOTE,
-  'issued-document': `${FOI_NOTE} Statements older than seven years cannot be retrieved.`,
-  'issued-documents': `Please enter at least one date range. Statements older than seven years cannot be retrieved. ${FOI_NOTE}`,
+  'billing-history': `${FOI_NOTE} ${FOIPPA_NOTICE}`,
+  'scaling-history': `${FOI_NOTE} ${FOIPPA_NOTICE}`,
+  'issued-document': `${FOI_NOTE} Statements older than seven years cannot be retrieved. ${FOIPPA_NOTICE}`,
+  'issued-documents': `Please enter at least one date range. Statements older than seven years cannot be retrieved. ${FOI_NOTE} ${FOIPPA_NOTICE}`,
   'timber-mark-search': FOI_NOTE,
   'sampling-plans': 'Only Active sampling plans are shown on the public site.',
 };
@@ -98,7 +119,7 @@ function toPublic(s: ScreenDef): ScreenDef | null {
     const criteria = s.criteria.filter(fieldAllowed(s.id)).map(publicField);
     const names = new Set(criteria.map((f) => f.name));
     const out: SearchScreenDef = {
-      ...s,
+      ...publicExtras(s),
       notes,
       criteria,
       requireOneOf: s.requireOneOf?.filter((n) => names.has(n)),
@@ -115,7 +136,14 @@ function toPublic(s: ScreenDef): ScreenDef | null {
   const out: DetailScreenDef = {
     ...s,
     notes,
-    sections: s.sections.filter((sec) => !sec.table || PUBLIC_QUERIES.has(sec.table.query)),
+    sections: s.sections
+      .map((sec) => (sec.tables ? { ...sec, tables: sec.tables.filter((t) => PUBLIC_QUERIES.has(t.query)) } : sec))
+      .map((sec) => ({
+        ...sec,
+        table: sec.table && publicExtras(sec.table),
+        tables: sec.tables?.map(publicExtras),
+      }))
+      .filter((sec) => (!sec.table || PUBLIC_QUERIES.has(sec.table.query)) && (!sec.tables || sec.tables.length > 0)),
     actions: undefined,
     editLink: undefined,
     reports: undefined,

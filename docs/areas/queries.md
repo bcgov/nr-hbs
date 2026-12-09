@@ -99,10 +99,19 @@ with the search criteria (`StatementTransmissionXml`):
   only bind its own parameter. `clientLocation` matches either role's location.
 - **Sort-by radio** on P450 is replaced by sortable columns. P432/P442 "Group output by / Detail lines / SPG
   groups" are report-only criteria on the history screens.
-- **Region/District** criteria accept a region or district org unit (`codes.orgUnits`); the legacy "Interior /
-  Coast / North / South" pseudo-areas (`HBS_CONSTANTS.*_ORG_NUMBER`) are not in the code list.
+- **Region/District** lists come from the legacy REGION and DISTRICT views (`OrgUnitEntityBean`: 8 regions,
+  then ~23 districts, by name), not every ORG_UNIT row (`codes.orgUnits`), labelled `ORG_UNIT_CODE - name`. P431/P441 Harvested and Scaled and
+  P421 of Harvest / of Scale use `codes.orgUnitsWithAreas`, which puts the legacy roll-up areas first
+  (OrgUnitsTag `includeInteriorRegion`: Coast 10001, North 10002, South 10003; the obsolete Interior 0 is not
+  offered); their filters expand an area to its regions (`QueriesReportsCatalog.regionOrArea`,
+  HBS_CONSTANTS).
+- **File Type** (P421/P431/P441) offers the 18 legacy groups (`OpqConstants.HBS_FILE_TYPE_GROUPS`, "All Land"
+  blank), not single codes; `FileTypeGroups` expands a group in the SQL and for the report prompts
+  (`OpqHelper.getFileTypesInGroup`: code subsets, MAJOR_TENURE_FILE_TYPE_CODE, Crown = all but federal /
+  private, Non-BCTS Crown = also minus BCTS).
 - The P431/P441 Species/Product/Grade special groups (CNFRS, DCDS, NOT_LOG, NOT_XM, LUM_REJ, UTL_BTR, firmwood
-  rejects) are not offered; single codes only. Billing Type is single-select (legacy: checkboxes).
+  rejects) are not offered; single codes only. Billing Type is a check-box group as in legacy (`checkboxes`
+  field, comma-joined `Type.LIST`; Normal by default, at least one required).
 - `StatementDocumentController` does not honour the legacy `?foi` debug parameter.
 
 ## Frontend follow-up (shared components — not edited by this area)

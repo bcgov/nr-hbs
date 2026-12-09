@@ -103,8 +103,8 @@ Status key: ✅ handled in this repo · 🟡 partly handled / scaffolded ·
   Secret, is bound in Java (`signature/DbmsCryptoCipher`: AES-128-CBC,
   PKCS5, zero IV — the DBMS_CRYPTO semantics), never in SQL text, never
   logged; the new key is shown once (P363). Scaler key requests
-  (`profiles.scalers.requestKey`) and the HBS public-key download are 503 until
-  the Secret exists. Signature *verification* stays in legacy B1021 (B1012
+  (`profiles.scalers.requestKey`) and the HBS public-key download endpoint are 503
+  until the Secret exists (the SPA no longer links to the download). Signature *verification* stays in legacy B1021 (B1012
   never verified). Still needed: a TEST round-trip check against Oracle, a
   rotation plan (rotating means re-encrypting every `HBS_SCALER_AUTH_KEY` row
   and changing WebLogic at the same time), and the security review.

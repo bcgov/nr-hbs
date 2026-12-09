@@ -34,3 +34,28 @@ Other plan actions:
 
 Use **Print Sample Plan Report** or **Print Stratum Description Report** for
 paper copies.
+
+### Read the totals and charts
+
+The lists end with a totals row, as the old system's pages did:
+
+- **Strata** and **Population Species / Grades**: **Population Totals**, the
+  population's own loads, volume, weight, ratio, load size, billed figures and
+  precision. On the species, grade and segregation lists the population's
+  weight appears under **Fraction**, marked *Weight*.
+- A stratum's species, grades and segregations: **Stratum Totals**.
+- A single sample's species, grades and segregations: **Sample Totals**, the
+  sample's volume and weight and the sum of the ratios.
+- A sampling plan's **Stratum Plans** and **Sampling Plan Comparison** tabs:
+  **Population Totals** and **Population Stats** (load size, precision and
+  sampling frequency).
+- A stratum plan's **Default Ratios**: **Totals**, the sum of the ratios.
+
+The species and grade lists show a **Species Profile** or **Grade Profile**
+bar chart of each one's share of the volume. A stratum's **Samples** tab charts
+**Sample Ratio versus Scale Date** and **Sample Volume versus Sample Weight**,
+each with the stratum's mean and the ±2 standard deviation lines, and its
+**Sample Loads by Scale Month** tab charts the loads per month. Ratios show five
+decimals and precision and fractions are percentages.
+
+![Population Species / Grades: the Population Totals row and the Species Profile chart](images/04-population-species.png)
