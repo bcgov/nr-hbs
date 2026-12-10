@@ -3,6 +3,7 @@ import {
   Checkbox,
   DatePicker,
   DatePickerInput,
+  MultiSelect,
   RadioButton,
   RadioButtonGroup,
   Select,
@@ -18,6 +19,7 @@ import RequiredLabel from '@/components/RequiredLabel';
 import type { FieldDef } from '@/screens/types';
 
 import { useScreenApi } from './screenApi';
+import { alphabetical } from './sortOptions';
 
 /** Local yyyy-mm-dd (toISOString would shift the day for Pacific users). */
 const toIsoDate = (d: Date | undefined): string => {
@@ -119,11 +121,14 @@ export const FieldInput: FC<FieldInputProps> = ({
               { value: 'Y', label: 'Yes' },
               { value: 'N', label: 'No' },
             ]
-          : (field.options ??
-            (codes ?? []).map((c) => ({
-              value: c.code,
-              label: c.label ?? (c.description ? `${c.code} - ${c.description}` : c.code),
-            })));
+          : alphabetical(
+              field.options ??
+                (codes ?? []).map((c) => ({
+                  value: c.code,
+                  label: c.label ?? (c.description ? `${c.code} - ${c.description}` : c.code),
+                })),
+              (o) => o.label,
+            );
       // A stored value outside the list (an old sampling year, say) still shows.
       const shown =
         value && field.type !== 'yesno' && !options.some((o) => o.value === value)
@@ -164,6 +169,38 @@ export const FieldInput: FC<FieldInputProps> = ({
           onChange={(_, { checked }) => onChange(checked ? 'Y' : 'N')}
         />
       );
+    case 'multiselect': {
+      // A drop-down of check boxes, sent as one comma-joined value like 'checkboxes'.
+      const options = alphabetical(field.options ?? [], (o) => o.label);
+      const ticked = new Set(value ? value.split(',') : []);
+      const selected = options.filter((o) => ticked.has(o.value));
+      const summary =
+        selected.length === 0
+          ? 'None selected'
+          : selected.length === options.length
+            ? 'All'
+            : selected.map((o) => o.label).join(', ');
+      return (
+        <MultiSelect<{ value: string; label: string }>
+          id={id}
+          titleText={label}
+          label={summary}
+          items={options}
+          itemToString={(o) => o?.label ?? ''}
+          selectedItems={selected}
+          sortItems={(items) => [...items]}
+          selectionFeedback="fixed"
+          disabled={readOnly}
+          invalid={!!invalidText}
+          invalidText={invalidText}
+          helperText={field.helperText}
+          onChange={({ selectedItems }) => {
+            const next = new Set((selectedItems ?? []).map((o) => o.value));
+            onChange(options.filter((o) => next.has(o.value)).map((o) => o.value).join(','));
+          }}
+        />
+      );
+    }
     case 'checkboxes': {
       // Legacy indexed check boxes (P046 Version Status, P431/P441 Billing Type): any number
       // ticked, sent as one comma-joined value (backend Type.LIST, report CSV prompts).

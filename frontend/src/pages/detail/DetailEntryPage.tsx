@@ -47,6 +47,7 @@ import {
 } from './detailEntryFields';
 import '@/components/screens/screens.scss';
 import './detailEntry.scss';
+import { alphabetical } from '@/components/screens/sortOptions';
 
 type Values = Record<string, string>;
 
@@ -166,14 +167,14 @@ const DetailEntryPage: FC = () => {
                 }}
               >
                 <SelectItem value="" text="Choose…" />
-                {DOC_TYPES.map((t) => (
+                {alphabetical(DOC_TYPES, (t) => t.label).map((t) => (
                   <SelectItem key={t.code} value={t.code} text={`${t.label} (${t.legacy})`} />
                 ))}
               </Select>
               {docType && (
                 <Select id="entry-event" labelText={<RequiredLabel text="Scale Event" />} value={event} onChange={(e) => setEvent(e.target.value)}>
                   <SelectItem value="" text="Choose…" />
-                  {EVENT_TYPES[docType].map((t) => (
+                  {alphabetical(EVENT_TYPES[docType], (t) => t.label).map((t) => (
                     <SelectItem key={t.code} value={t.code} text={t.label} />
                   ))}
                 </Select>
@@ -445,7 +446,7 @@ const DetailEntryPage: FC = () => {
           onChange={(e) => setEventChange(e.target.value)}
         >
           <SelectItem value="" text="Choose…" />
-          {(EVENT_TYPES[type as DocTypeCode] ?? [])
+          {alphabetical(EVENT_TYPES[type as DocTypeCode] ?? [], (t) => t.label)
             .filter((t) => t.code !== event && (doc?.eventTypes ?? []).includes(t.code))
             .map((t) => (
               <SelectItem key={t.code} value={t.code} text={t.label} />

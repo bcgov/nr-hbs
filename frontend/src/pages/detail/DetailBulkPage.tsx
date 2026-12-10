@@ -31,6 +31,7 @@ import ForbiddenPage from '../ForbiddenPage';
 import PageLayout from '../PageLayout';
 import '@/components/screens/screens.scss';
 import './detailEntry.scss';
+import { alphabetical } from '@/components/screens/sortOptions';
 
 /** P560A "Request" choices ({@code ActionType.StateChange}) → the statuses P570Action selects for each. */
 const ACTIONS: { value: string; label: string; status?: string; update?: boolean }[] = [
@@ -154,7 +155,7 @@ const DetailBulkPage: FC = () => {
         <div className="hbs-form">
           <div className="fsp-search__field-grid">
             <Select id="bulk-action" labelText={<RequiredLabel text="Request" />} value={action} onChange={(e) => setAction(e.target.value)}>
-              {ACTIONS.map((a) => (
+              {alphabetical(ACTIONS, (a) => a.label).map((a) => (
                 <SelectItem key={a.value} value={a.value} text={a.label} />
               ))}
             </Select>
@@ -166,7 +167,7 @@ const DetailBulkPage: FC = () => {
                   value={update.field}
                   onChange={(e) => setUpdate({ ...update, field: e.target.value })}
                 >
-                  {UPDATE_FIELDS.map((u) => (
+                  {alphabetical(UPDATE_FIELDS, (u) => u.label).map((u) => (
                     <SelectItem key={u.value} value={u.value} text={u.label} />
                   ))}
                 </Select>

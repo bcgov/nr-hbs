@@ -38,7 +38,8 @@ export type FieldType =
   | 'client'
   | 'checkbox'
   /** A group of check boxes over `options`; the value is the ticked values, comma-joined. */
-  | 'checkboxes';
+  | 'checkboxes'
+  | 'multiselect';
 
 export interface Option {
   value: string;
@@ -137,7 +138,8 @@ export interface LinkDef {
 
 export interface ReportCondition {
   field: string;
-  values: string[];
+  /** One of these values; omitted, any non-blank value. */
+  values?: string[];
 }
 
 /** Run a legacy Jasper report, mapping criteria/row values to report prompts. */
@@ -158,6 +160,11 @@ export interface ReportLinkDef {
    * per-type result pages); with several conditions, all must hold.
    */
   showWhen?: ReportCondition | ReportCondition[];
+  /**
+   * A prompt that takes the legacy sort code for the column the results are sorted by
+   * (`codes`: column key → code), or `default` when unsorted / unmapped.
+   */
+  orderBy?: { prompt: string; codes: Record<string, string>; default: string };
 }
 
 /** Report-only prompts asked in a modal, then one of several reports run with them. */
@@ -289,6 +296,11 @@ export interface SearchScreenDef extends BaseScreen {
   charts?: ChartDef[];
   /** Further header buttons to other screens or bespoke pages, each gated by its capability. */
   headerLinks?: (LinkDef & { capability: Capability })[];
+  /**
+   * Buttons beside the results (they show once a search has found rows), each gated by its
+   * capability and, optionally, by the searched criteria (legacy result-page buttons).
+   */
+  resultLinks?: (LinkDef & { capability: Capability; showWhen?: ReportCondition | ReportCondition[] })[];
   /** Run the search immediately on open (lists with no mandatory criteria). */
   autoSearch?: boolean;
   /** Row actions (commands). */
@@ -343,6 +355,8 @@ export interface DetailField {
   key: string;
   label: string;
   format?: ColumnFormat;
+  /** Show the value as a link to another screen (params read the record), when the user may open it. */
+  link?: LinkDef;
 }
 
 /** A child table from a list query keyed by the record. */

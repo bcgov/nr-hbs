@@ -4,6 +4,7 @@ import { useState, type FC } from 'react';
 
 import type { ReportLinkDef } from '@/screens/types';
 
+import { alphabetical } from './sortOptions';
 import { useRunReport } from './ReportButton';
 import '@/components/ExportCsvButton/ExportCsvButton.css';
 
@@ -22,7 +23,8 @@ const optionLabel = (label: string) => label.replace(/^Print\s+/i, '');
  * result banners where a button per report would crowd out the rest
  * (SearchScreenDef.reportsAsMenu). Same spinner as ReportButton while it runs.
  */
-export const ReportMenu: FC<ReportMenuProps> = ({ reports, source, id }) => {
+export const ReportMenu: FC<ReportMenuProps> = ({ reports: given, source, id }) => {
+  const reports = alphabetical(given, (r) => optionLabel(r.label));
   const { busy, run } = useRunReport();
   const [selected, setSelected] = useState(0);
   if (reports.length === 0) return null;

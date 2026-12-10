@@ -34,7 +34,7 @@ import { BulkActionBar, SelectCell, rowSelectable, useBulkActions } from './Bulk
 import { DownloadColumnCell } from './DownloadCell';
 import FieldGrid from './FieldGrid';
 import { formatValue } from './format';
-import { linkHref, reportApplies } from './links';
+import { conditionsMet, linkHref, REPORT_FIRST_ROW, REPORT_LAST_ROW, REPORT_SORT_BY, reportApplies } from './links';
 import ReportButton from './ReportButton';
 import ReportDialogButton from './ReportDialogButton';
 import ReportMenu from './ReportMenu';
@@ -226,8 +226,12 @@ export const SearchScreen: FC<{ screen: SearchScreenDef }> = ({ screen }) => {
     Object.entries(searched ?? form).forEach(([k, v]) => {
       if (v !== undefined && v !== null && String(v) !== '') out[k] = v;
     });
+    // The rows on screen, for reports that print "this page" (legacy MINREC / MAXREC).
+    out[REPORT_FIRST_ROW] = String(page * pageSize + 1);
+    out[REPORT_LAST_ROW] = String((page + 1) * pageSize);
+    if (sort.by) out[REPORT_SORT_BY] = sort.by;
     return out;
-  }, [defaults, searched, form]);
+  }, [defaults, searched, form, page, pageSize, sort.by]);
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -269,6 +273,10 @@ export const SearchScreen: FC<{ screen: SearchScreenDef }> = ({ screen }) => {
   const open = (href: string) => navigate(href, { state: originState(here) });
   const headerLinks = (screen.headerLinks ?? [])
     .filter((l) => can(user, l.capability))
+    .map((link) => ({ link, href: linkHref(link, form, (id) => api.screenHref(id, user)) }))
+    .filter((l): l is { link: typeof l.link; href: string } => !!l.href);
+  const resultLinks = (screen.resultLinks ?? [])
+    .filter((l) => can(user, l.capability) && conditionsMet(l.showWhen, reportSource))
     .map((link) => ({ link, href: linkHref(link, form, (id) => api.screenHref(id, user)) }))
     .filter((l): l is { link: typeof l.link; href: string } => !!l.href);
 
@@ -358,6 +366,11 @@ export const SearchScreen: FC<{ screen: SearchScreenDef }> = ({ screen }) => {
                     {total.toLocaleString()} {total === 1 ? 'result' : 'results'} found
                   </span>
                   <span className="hbs-search__results-actions">
+                    {resultLinks.map(({ link, href }) => (
+                      <Button key={link.label ?? href} size="sm" kind="ghost" onClick={() => open(href)}>
+                        {link.label}
+                      </Button>
+                    ))}
                     {screen.reportsAsMenu ? (
                       <ReportMenu
                         reports={(screen.reports ?? []).filter((r) => reportApplies(r, reportSource))}

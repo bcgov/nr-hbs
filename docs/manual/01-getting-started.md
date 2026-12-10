@@ -91,9 +91,14 @@ Timber marks, licences and codes are converted to upper case as you type.
 Type dates as YYYY-MM-DD, or pick them from the calendar that opens under the
 field. **Tab** keeps the date you typed and moves to the next field.
 
-Some criteria are a set of check boxes, such as **Version Status** or
-**Billing Type**. Tick every value you want; the search finds records with
-any of them. A long set has **Check All** and **Clear All**.
+Drop-downs list their choices in alphabetical order, after **All** or
+**Choose…**. Lists of numbers, such as sampling years, keep the latest first.
+
+Some criteria take several values. **Version Status** is a drop-down with a
+check box beside each status, and **Billing Type** is a set of check boxes.
+Tick every value you want; the search finds records with any of them. The
+**x** in the **Version Status** box clears every status. A long set of check
+boxes has **Check All** and **Clear All**.
 
 Client fields work the same everywhere. Type a client number, acronym or
 name and pick the client from the list; each client shows its status (for

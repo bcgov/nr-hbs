@@ -1,5 +1,6 @@
 import {
   Button,
+  Link,
   Tab,
   TabList,
   TabPanel,
@@ -318,7 +319,26 @@ export const DetailScreen: FC<{ screen: DetailScreenDef }> = ({ screen }) => {
       ...all.filter((f) => f.format === 'status').slice(0, 1),
     ];
   }, [fieldSections, record, screen.keys, screen.tombstone]);
-  const tombstone = record ? tombstoneFields.map((f) => ({ label: f.label, value: fieldValue(f, record) })) : [];
+  // A field with a link (e.g. the timber mark → Timber Mark Query) opens that screen.
+  const shownValue = (f: Field, rec: Row) => {
+    const value = fieldValue(f, rec);
+    const raw = rec[f.key];
+    if (!f.link || raw === null || raw === undefined || raw === '') return value;
+    const href = linkHref(f.link, rec, (id) => api.screenHref(id, user));
+    if (!href) return value;
+    return (
+      <Link
+        href={href}
+        onClick={(e) => {
+          e.preventDefault();
+          navigate(href, { state: originState(here) });
+        }}
+      >
+        {value}
+      </Link>
+    );
+  };
+  const tombstone = record ? tombstoneFields.map((f) => ({ label: f.label, value: shownValue(f, record) })) : [];
 
   const editHref =
     record && screen.editLink && can(user, screen.editLink.capability) && offered(screen.actionsAvailable?.editAction)
@@ -377,7 +397,7 @@ export const DetailScreen: FC<{ screen: DetailScreenDef }> = ({ screen }) => {
           icon={sectionIcon(s.title)}
           fields={(s.fields ?? []).map((f) => ({
             label: f.label,
-            value: fieldValue(f, record),
+            value: shownValue(f, record),
             wide: isLongText(f, record),
           }))}
         />

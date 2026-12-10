@@ -47,6 +47,9 @@ const VERSION_STATUSES: Option[] = [
   { value: 'DEL', label: 'Discarded' },
 ];
 
+/** The return's timber mark opens Queries › Timber Mark Information (P481). */
+const TO_TIMBER_MARK = { screen: 'timber-mark', params: { timberMark: 'timberMark' } };
+
 const ACTIVE_ONLY: FieldDef = {
   name: 'activeOnly',
   label: 'Only active versions',
@@ -167,12 +170,32 @@ const LIST_REPORTS: ReportLinkDef[] = [
  * the delivery copy of every listed return with its logs (HBS2R552docd / 602docd / 652docd).
  * The user type and job number prompts are filled by the backend; MINREC / MAXREC are left blank (all rows).
  */
+/** The proc's sort codes (0 document, 1 status, 2 event, 3 scale date, 4 mark, 5 site, 6 licence). */
+const DELIVERY_ORDER_CODES: Record<string, string> = {
+  ddn: '0',
+  statusDesc: '1',
+  eventTypeDesc: '2',
+  eventDate: '3',
+  timberMark: '4',
+  scaleSiteDisplay: '5',
+  primaryLicenceDisplay: '6',
+};
+
+/**
+ * Like legacy, the PDF holds the returns on the page shown (MINREC / MAXREC = its first and last
+ * row, in the same order): without them it rendered every matching return with all its logs and
+ * the request failed. Its procs filter on scale dates, not received dates, so it needs a scale
+ * date range to print the returns the search found.
+ */
 const DELIVERY_REPORTS: ReportLinkDef[] = [
   {
     reportId: 'HBS2R552docd',
     label: 'Generate PDF',
-    showWhen: { field: 'returnType', values: ['P'] },
+    showWhen: [{ field: 'returnType', values: ['P'] }, { field: 'scaleDateFrom' }],
+    orderBy: { prompt: 'PSORDERBY', codes: DELIVERY_ORDER_CODES, default: '3' },
     params: {
+      PSMINREC: '_firstRow',
+      PSMAXREC: '_lastRow',
       PSVERSIONSTATUSCODE: 'status',
       PSEVENTTYPE: 'eventType',
       PSSCALEDDATEFROM: 'scaleDateFrom',
@@ -183,14 +206,16 @@ const DELIVERY_REPORTS: ReportLinkDef[] = [
       PSDISTRICTSCALED: 'siteOrgUnit',
       PSDISTRICTHARVESTED: 'markOrgUnit',
       PSACTIVEVERSIONINDICATOR: 'activeOnly',
-      PSORDERBY: '=0',
     },
   },
   {
     reportId: 'HBS2R602docd',
     label: 'Generate PDF',
-    showWhen: { field: 'returnType', values: ['W'] },
+    showWhen: [{ field: 'returnType', values: ['W'] }, { field: 'scaleDateFrom' }],
+    orderBy: { prompt: 'WSRETURN_ORDERBY', codes: DELIVERY_ORDER_CODES, default: '3' },
     params: {
+      WSRETURN_MINREC: '_firstRow',
+      WSRETURN_MAXREC: '_lastRow',
       WSRETURN_DISTRICTSCALED: 'siteOrgUnit',
       WSRETURN_DISTRICTHARVESTED: 'markOrgUnit',
       WSRETURN_TIMBERMARK: 'timberMark',
@@ -204,14 +229,16 @@ const DELIVERY_REPORTS: ReportLinkDef[] = [
       WSRETURN_VERSIONSTATUSCODE: 'status',
       WSRETURN_EVENTTYPE: 'eventType',
       WSRETURN_ACTIVEVERSIONIND: 'activeOnly',
-      WSRETURN_ORDERBY: '=0',
     },
   },
   {
     reportId: 'HBS2R652docd',
     label: 'Generate PDF',
-    showWhen: { field: 'returnType', values: ['S'] },
+    showWhen: [{ field: 'returnType', values: ['S'] }, { field: 'scaleDateFrom' }],
+    orderBy: { prompt: 'SSRETURN_ORDERBY', codes: DELIVERY_ORDER_CODES, default: '3' },
     params: {
+      SSRETURN_MINREC: '_firstRow',
+      SSRETURN_MAXREC: '_lastRow',
       SSRETURN_DISTRICTSCALED: 'siteOrgUnit',
       SSRETURN_DISTRICTHARVESTED: 'markOrgUnit',
       SSRETURN_TIMBERMARK: 'timberMark',
@@ -225,7 +252,6 @@ const DELIVERY_REPORTS: ReportLinkDef[] = [
       SSRETURN_VERSIONSTATUSCODE: 'status',
       SSRETURN_EVENTTYPE: 'eventType',
       SSRETURN_ACTIVEVERSIONIND: 'activeOnly',
-      SSRETURN_ORDERBY: '=0',
     },
   },
 ];
@@ -274,15 +300,15 @@ const WORKBENCH_SCOPE: FieldDef = {
 
 /** P046 — Search for Detail Scale Data. */
 const GENERAL_CRITERIA: FieldDef[] = [
-  { name: 'returnType', label: 'Return Type', type: 'radio', required: true, options: RETURN_TYPES, defaultValue: 'W', group: 'General Criteria' },
-  // Legacy check boxes, all ticked by default (P046Form); Home links pass one status (?status=ERR).
+  { name: 'returnType', label: 'Return Type', type: 'select', required: true, options: RETURN_TYPES, defaultValue: 'W', group: 'General Criteria' },
+  // Legacy check boxes (P046Form), here a drop-down of check boxes; all ticked by default.
+  // Home links pass one status (?status=ERR).
   {
     name: 'status',
     label: 'Version Status',
-    type: 'checkboxes',
+    type: 'multiselect',
     options: VERSION_STATUSES,
     defaultValue: VERSION_STATUSES.map((o) => o.value).join(','),
-    span: 4,
     group: 'General Criteria',
   },
   { name: 'eventType', label: 'Event Type', type: 'select', codeList: 'codes.detailReturns.eventTypes', group: 'General Criteria' },
@@ -487,8 +513,17 @@ export const screens: ScreenDef[] = [
     rowLink: TO_RETURN,
     reports: [...LIST_REPORTS, ...DELIVERY_REPORTS],
     createLink: { screen: 'detail-entry', params: {}, label: 'Add Detail Scale Data', capability: 'DETAIL_RETURN_EDIT' },
-    // P551's "Request Bulk Action" (P560A): the bespoke bulk page.
-    headerLinks: [{ screen: 'detail-bulk', params: {}, label: 'Request Bulk Action', capability: 'DETAIL_RETURN_BULK' }],
+    // P551's "Request Bulk Action" button under the results (P560A, the bespoke bulk page):
+    // scale / site admins and correction approvers, not for log-and-sample tallies.
+    resultLinks: [
+      {
+        screen: 'detail-bulk',
+        params: {},
+        label: 'Request Bulk Action',
+        capability: 'DETAIL_RETURN_BULK',
+        showWhen: { field: 'returnType', values: ['P', 'W', 'S', 'A', 'D'] },
+      },
+    ],
     notes:
       'Only active versions will be returned unless "Only active versions" is No. Returns older than seven years are not available online.',
   },
@@ -628,7 +663,7 @@ export const screens: ScreenDef[] = [
       { key: 'activeInd', label: 'Active Version', format: 'yesno' },
       { key: 'eventTypeDesc', label: 'Event Type' },
       { key: 'receivedTimestamp', label: 'Received', format: 'datetime' },
-      { key: 'timberMark', label: 'Timber Mark' },
+      { key: 'timberMark', label: 'Timber Mark', link: TO_TIMBER_MARK },
       { key: 'scaleSiteDisplay', label: 'Scale Site' },
       { key: 'scaleDate', label: 'Scale Date', format: 'datetime' },
       { key: 'weighSlipNumber', label: 'Weigh Slip' },
@@ -642,7 +677,7 @@ export const screens: ScreenDef[] = [
           { key: 'primaryLicenceDisplay', label: 'Primary Scaler' },
           { key: 'secondaryLicence', label: 'Secondary Scaler' },
           { key: 'signingLicence', label: 'Signing Scaler' },
-          { key: 'timberMark', label: 'Timber Mark' },
+          { key: 'timberMark', label: 'Timber Mark', link: TO_TIMBER_MARK },
           { key: 'timberBrand', label: 'Timber Brand' },
           { key: 'cutBlockId', label: 'Cut Block' },
           { key: 'returnNumber', label: 'Return Number' },
