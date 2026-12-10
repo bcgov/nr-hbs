@@ -33,12 +33,21 @@ export function linkHref(
   return `${base}${q ? `?${q}` : ''}`;
 }
 
+/** Report source keys a search page adds: the rows on screen (1-based) and the sorted column. */
+export const REPORT_FIRST_ROW = '_firstRow';
+export const REPORT_LAST_ROW = '_lastRow';
+export const REPORT_SORT_BY = '_sortBy';
+
 /** Resolves report prompt values from criteria/record (literal when prefixed with '='). */
 export function reportParams(report: ReportLinkDef, source: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [prompt, key] of Object.entries(report.params)) {
     const v = key.startsWith('=') ? key.slice(1) : source[key];
     out[prompt] = v === undefined || v === null ? '' : String(v);
+  }
+  if (report.orderBy) {
+    const by = source[REPORT_SORT_BY];
+    out[report.orderBy.prompt] = (typeof by === 'string' && report.orderBy.codes[by]) || report.orderBy.default;
   }
   return out;
 }
@@ -75,6 +84,7 @@ export function conditionsMet(
   const conditions = Array.isArray(showWhen) ? showWhen : [showWhen];
   return conditions.every(({ field, values }) => {
     const v = source[field];
-    return v !== undefined && v !== null && values.includes(String(v));
+    if (v === undefined || v === null || String(v) === '') return false;
+    return values === undefined || values.includes(String(v));
   });
 }

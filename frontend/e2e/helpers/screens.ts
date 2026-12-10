@@ -2,6 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { gotoProtected } from '../utils';
 
+import { skipIfForbidden } from './nav';
+
 /**
  * The results table once the search has finished. While a search runs, the
  * panel shows Carbon's skeleton — itself a `table` inside `.fsp-search__table`
@@ -52,13 +54,16 @@ export async function runScreen(
 ) {
   const qs = new URLSearchParams(params).toString();
   await gotoProtected(page, `/${area}/${screenId}${qs ? `?${qs}` : ''}`);
+  await expect(pageHeading(page).or(page.getByTestId('forbidden-title')).first()).toBeVisible({ timeout: 15_000 });
+  await skipIfForbidden(page, `${area}/${screenId}`);
   await expectSearchDone(page);
 }
 
 /** Open a registry screen without running a search. */
 export async function openScreen(page: Page, area: string, screenId: string) {
   await gotoProtected(page, `/${area}/${screenId}`);
-  await expect(pageHeading(page)).toBeVisible({ timeout: 15_000 });
+  await expect(pageHeading(page).or(page.getByTestId('forbidden-title')).first()).toBeVisible({ timeout: 15_000 });
+  await skipIfForbidden(page, `${area}/${screenId}`);
 }
 
 /** A field's label text, whitespace collapsed ("To * (up to 12 months)"). */

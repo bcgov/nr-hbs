@@ -156,7 +156,21 @@ export const screens: ScreenDef[] = [
 - `extraLinks` (detail) lead to bespoke pages with record values as URL params
   (e.g. the scaler profile → `/profiles/scaler-key-request?licenceNumber=…`).
 - `headerLinks` (search) add header buttons to other screens or bespoke pages,
-  each gated by its capability (e.g. Detail Returns → **Request Bulk Action**).
+  each gated by its capability. `resultLinks` put such buttons beside the
+  results (they show once a search finds rows), optionally gated by a
+  `showWhen` on the searched criteria (Detail Returns → **Request Bulk Action**,
+  P551's result-page button).
+- A detail field's `link` shows its value as a link to another screen, when the
+  user may open it (the detail return's timber mark → Timber Mark Query).
+- Field types: `checkboxes` (a check-box group) and `multiselect` (Carbon
+  MultiSelect) both send one comma-joined value (`Type.LIST`). Every drop-down
+  (`select`, `multiselect`, code lists, report menus, client locations) is sorted
+  by label (`components/screens/sortOptions.ts`); lists of plain numbers keep
+  their order.
+- Reports on a search can read `_firstRow` / `_lastRow` (the rows on screen) for
+  legacy MINREC / MAXREC prompts, and `orderBy` maps the sorted column to a
+  proc's sort code (Detail Returns **Generate PDF**). A `showWhen` condition
+  without `values` needs any non-blank value.
 - `tombstone` (detail): `false` drops it; a field list pins those fields
   (non-empty ones) instead of the keys + first status. A section's `tables`
   puts several titled tables in one tab (e.g. a single **History** tab).

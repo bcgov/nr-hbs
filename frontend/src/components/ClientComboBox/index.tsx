@@ -7,6 +7,7 @@ import StatusTag from '@/components/StatusTag/StatusTag';
 import { getClientLocations, searchClientsAuto, type ClientSearchResult } from '@/services/clientSearch';
 
 import './ClientComboBox.css';
+import { alphabetical } from '@/components/screens/sortOptions';
 
 /** Characters typed before the first request (an all-digit client number goes sooner). */
 const MIN_CHARS = 3;
@@ -198,7 +199,7 @@ const ClientComboBox: FC<ClientComboBoxProps> = ({
   }, [clientNumber, location]);
 
   const loaded = !!clientNumber && locationsFor === clientNumber;
-  const clientLocations = useMemo(() => (loaded ? locations : []), [loaded, locations]);
+  const clientLocations = useMemo(() => (loaded ? alphabetical(locations, locationLabel) : []), [loaded, locations]);
 
   // A client with a single location gets it where a location is required, as
   // the legacy lookup filled both fields.

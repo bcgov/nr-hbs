@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { gotoProtected } from '../utils';
 
@@ -35,7 +35,19 @@ export const PAGES = {
 /** Navigate by URL and assert the page heading renders. */
 export async function gotoPage(page: Page, def: PageDef): Promise<void> {
   await gotoProtected(page, def.path);
-  await expect(page.getByRole('heading', { name: def.heading, level: 1 })).toBeVisible({
-    timeout: 15_000,
-  });
+  const heading = page.getByRole('heading', { name: def.heading, level: 1 });
+  await expect(heading.or(page.getByTestId('forbidden-title')).first()).toBeVisible({ timeout: 15_000 });
+  await skipIfForbidden(page, def.path);
+  await expect(heading).toBeVisible();
+}
+
+/**
+ * Skip the test when the page is the "You don't have access" page: the E2E
+ * account's roles vary by environment (it may hold only Ministry User), and a
+ * page it cannot open is not a failure of the page.
+ */
+export async function skipIfForbidden(page: Page, what: string): Promise<void> {
+  if (await page.getByTestId('forbidden-title').isVisible().catch(() => false)) {
+    test.skip(true, `The E2E account has no access to ${what}`);
+  }
 }

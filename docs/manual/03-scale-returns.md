@@ -34,7 +34,7 @@ status **Incomplete**.
 
 | Menu item | Use it to |
 |---|---|
-| **Detail Returns: A Set of Returns** | Find detail returns by type, version status (check boxes, all ticked to start with), event type, error code, dates, site, data domain, population/stratum, mark, cut block or scaler. Print lists or generate PDFs. **Request Bulk Action** opens bulk requests (see below). |
+| **Detail Returns: A Set of Returns** | Find detail returns by return type, version status (all ticked to start with), event type, error code, dates, site, data domain, population/stratum, mark, cut block or scaler. Print lists, or **Generate PDF** of the returns on the page shown. **Request Bulk Action** beside the results opens bulk requests (see below). |
 | **Detail Returns: Returns in Submitted Batches** | Find returns by the batch they arrived in. |
 | **Detail Returns: A Single Return** | Open one return by detail document number, or by site plus weigh slip, return type, scaler licence and return number. |
 | **Detail Scale Transmissions: XML** | See XML files received, their processing step and status. Only for roles that submit XML files (see [Who can do what](11-who-can-do-what.md)). |
@@ -97,7 +97,8 @@ transactions it will create. Confirm to go ahead.
 Open the return from any detail search. The bar at the top shows the
 document number, type, version, status, state, whether it is the active
 version, event type and when it was received, with the timber mark, scale
-site, scale date and weigh slip where they apply. The **History** tab lists
+site, scale date and weigh slip where they apply. Select the timber mark to
+open it in **Queries › Timber Mark Information**. The **History** tab lists
 the return's transactions, then all its versions; select a version to open
 it. **Print** on that tab prints every transaction and version (not just the
 page shown) under the return's identifiers; your browser's print dialog can
@@ -112,13 +113,22 @@ that need sign-off show **Approve Change** and **Reject Change** to approvers.
 Use the **Print** buttons for a log tally, weigh slip, sample tally, special
 forest product tally or ledger entry.
 
+### Generate a PDF of detail returns
+
+On **Scale Returns › Detail Returns: A Set of Returns**, search with a
+**Scale Date From** and **To**, then select **Generate PDF**. The PDF holds
+the returns on the page shown, in the same order, with their logs. To print
+more returns at once, raise **Items per page**. **Generate PDF** isn't offered
+when you search by received date only.
+
 ### Request a bulk action on detail returns
 
 Scaling Administrators, Industry Site Administrators and Invoice Correction
 Approvers can act on many detail returns at once.
 
-1. **Scale Returns › Detail Returns: A Set of Returns**, then **Request Bulk
-   Action**.
+1. **Scale Returns › Detail Returns: A Set of Returns**: search, then select
+   **Request Bulk Action** beside the results. It isn't offered for log and
+   sample tallies.
 2. Choose the request (for example **Release**, **Hold**, **Discard**, or
    **Approve Change**) and enter criteria. Only returns in the status the
    request needs are listed.
