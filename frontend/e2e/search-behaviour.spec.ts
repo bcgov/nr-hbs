@@ -100,8 +100,9 @@ test('Clear all empties the criteria', async ({ page }) => {
 
 test('Scale Site Summary: the client fields wait for a client association', async ({ page }) => {
   await openScreen(page, 'queries', 'scale-site-summary');
+  // The Location is part of the client lookup: a drop-down of the chosen client's locations.
   const client = page.locator('#scale-site-summary-clientNumber');
-  const location = page.locator('#scale-site-summary-clientLocation');
+  const location = page.locator('#scale-site-summary-clientNumber-locn');
 
   // "All" (the default) takes no client.
   await expect(client).toBeDisabled();
@@ -112,12 +113,12 @@ test('Scale Site Summary: the client fields wait for a client association', asyn
     page.locator(`label[for="scale-site-summary-clientAssociation-${value}"]`);
   await association('MARK HOLDER').click();
   await expect(client).toBeEnabled();
-  await expect(location).toBeEnabled();
-
-  await location.fill('00');
-  await association('ALL').click();
+  // The Location waits for a client.
   await expect(location).toBeDisabled();
-  await expect(location).toHaveValue('');
+
+  await association('ALL').click();
+  await expect(client).toBeDisabled();
+  await expect(location).toBeDisabled();
 });
 
 test.describe('Transmissions of Issued Statements', () => {
